@@ -83,8 +83,10 @@ class AuditFixRegressionTest extends TestCase
         $rating = Rating::firstOrFail();
         $this->assertSame($cookie, $rating->client_id);
 
-        // Same device cookie from a different IP must still be deduped.
-        $this->withCookie('tf_pid', $cookie)
+        // Same device cookie from a different IP must still be deduped. QR
+        // scans open a Google gate for guests, so view the result as a passenger.
+        $this->actingAs($this->makeOfficer('passenger'))
+            ->withCookie('tf_pid', $cookie)
             ->withServerVariables(['REMOTE_ADDR' => '192.168.99.99'])
             ->get('/rate/' . $operator->qr_code)
             ->assertRedirect(route('rate.submitted', $operator->qr_code))

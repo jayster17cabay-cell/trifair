@@ -81,11 +81,14 @@ class PassengerViolationReportTest extends TestCase
         $member = $this->makeOperator($toda);
         $this->suspend($member, $toda, $president);
 
-        $this->get('/rate/' . $member->qr_code)
+        // The gate is tested separately; behind it the report screen renders
+        // for a signed-in passenger as well.
+        $this->actingAs($this->makeUser('passenger'))
+            ->get('/rate/' . $member->qr_code)
             ->assertOk()
             ->assertSee('Report Operator')
             ->assertSee('Report a Violation')
-            ->assertSee('Continue with Google')
+            ->assertSee('You are connected as')
             ->assertSee('reportMap', false)
             ->assertDontSee('starGrid', false);
     }
@@ -95,7 +98,8 @@ class PassengerViolationReportTest extends TestCase
         $toda = $this->makeToda();
         $member = $this->makeOperator($toda, 'inactive');
 
-        $this->get('/rate/' . $member->qr_code)
+        $this->actingAs($this->makeUser('passenger'))
+            ->get('/rate/' . $member->qr_code)
             ->assertOk()
             ->assertSee('Report Operator')
             ->assertDontSee('starGrid', false);

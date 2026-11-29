@@ -18,6 +18,16 @@ class MultiTodaRatingTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * QR scans now open with the Google gate for guests. These tests exercise
+     * the screens behind that gate, so they run as a signed-in passenger.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->actingAs($this->makeUser('passenger'));
+    }
+
     private function makeUser(string $role = 'operator', ?string $name = null): User
     {
         $user = new User();

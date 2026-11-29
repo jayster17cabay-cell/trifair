@@ -309,8 +309,8 @@
             <div class="absolute left-[16%] right-[16%] top-9 hidden h-0.5 bg-gradient-to-r from-slate-200 via-gold to-slate-200 md:block"></div>
             <div class="anim relative z-10 text-center">
                 <div class="mx-auto mb-4 flex h-[72px] w-[72px] items-center justify-center rounded-[18px] bg-gradient-to-br from-navy-600 to-navy-500 text-2xl font-black text-white shadow-lift">1</div>
-                <h4 class="mb-1.5 text-[0.95rem] font-bold text-slate-900">Scan the QR Code</h4>
-                <p class="mx-auto max-w-[280px] text-[0.84rem] leading-relaxed text-slate-500">After your ride, scan the operator's QR code displayed inside the motorcycle.</p>
+                <h4 class="mb-1.5 text-[0.95rem] font-bold text-slate-900">Scan &amp; Sign In</h4>
+                <p class="mx-auto max-w-[280px] text-[0.84rem] leading-relaxed text-slate-500">Scan the operator's QR inside the motorcycle, then continue with your Google account.</p>
             </div>
             <div class="anim anim-d1 relative z-10 text-center">
                 <div class="mx-auto mb-4 flex h-[72px] w-[72px] items-center justify-center rounded-[18px] bg-gradient-to-br from-navy-600 to-navy-500 text-2xl font-black text-white shadow-lift">2</div>
@@ -319,8 +319,8 @@
             </div>
             <div class="anim anim-d2 relative z-10 text-center">
                 <div class="mx-auto mb-4 flex h-[72px] w-[72px] items-center justify-center rounded-[18px] bg-gradient-to-br from-navy-600 to-navy-500 text-2xl font-black text-white shadow-lift">3</div>
-                <h4 class="mb-1.5 text-[0.95rem] font-bold text-slate-900">Submit &amp; Done</h4>
-                <p class="mx-auto max-w-[280px] text-[0.84rem] leading-relaxed text-slate-500">Your feedback is instantly recorded — and reviewed when needed. Done in seconds.</p>
+                <h4 class="mb-1.5 text-[0.95rem] font-bold text-slate-900">Submit &amp; Track</h4>
+                <p class="mx-auto max-w-[280px] text-[0.84rem] leading-relaxed text-slate-500">Your feedback is recorded instantly — follow its status in your Passenger Dashboard.</p>
             </div>
         </div>
     </div>
@@ -338,7 +338,7 @@
             <div class="anim rounded-2xl border-2 border-slate-100 bg-white p-8 text-center transition-all hover:-translate-y-1 hover:border-gold hover:shadow-soft">
                 <div class="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gold/10 text-xl text-gold-dark"><i class="bi bi-person-walking"></i></div>
                 <h4 class="mb-1 text-[0.95rem] font-bold text-slate-900">Passengers</h4>
-                <p class="text-[0.84rem] leading-relaxed text-slate-500">Scan the QR, rate your ride, and help improve motorcycle services — no account needed.</p>
+                <p class="text-[0.84rem] leading-relaxed text-slate-500">Scan the QR, sign in with Google, and rate your ride — then track your complaint's status anytime.</p>
             </div>
             <div class="anim anim-d1 rounded-2xl border-2 border-slate-100 bg-white p-8 text-center transition-all hover:-translate-y-1 hover:border-gold hover:shadow-soft">
                 <div class="mx-auto mb-3.5 flex h-14 w-14 items-center justify-center rounded-2xl bg-navy-600/10 text-xl text-navy-600"><i class="bi bi-bicycle"></i></div>

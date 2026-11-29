@@ -54,6 +54,19 @@
             border: 1px solid rgba(5, 150, 105, 0.28);
         }
 
+        /* Signed-in passenger banner */
+        .rate-session {
+            display: flex; align-items: center; gap: 0.55rem;
+            padding: 0.65rem 0.8rem; border-radius: 12px;
+            background: linear-gradient(120deg, rgba(10,42,94,0.07), rgba(245,179,1,0.10));
+            border: 1px solid rgba(10,42,94,0.12);
+            color: #334155; font-size: 0.76rem; line-height: 1.45;
+        }
+        .rate-session > span { flex: 1; }
+        .rate-session strong { color: #0A2A5E; }
+        .rate-session a { color: #0A2A5E; font-weight: 800; text-decoration: underline; }
+        .rate-session .rate-session-link { text-decoration: none; font-size: 1rem; }
+
         /* Already rated screen */
         .screen-center { text-align: center; padding: 0.5rem 0; }
         .screen-icon {
@@ -176,6 +189,16 @@
 <div class="rate-container">
     <div class="rate-stack">
 
+        @php $linkedPassenger = auth()->check() && auth()->user()->isPassenger(); @endphp
+
+        @if ($linkedPassenger)
+            <div class="rate-session">
+                @include('partials.google-g', ['class' => 'h-4 w-4 shrink-0'])
+                <span>Signed in as <strong>{{ auth()->user()->email }}</strong> — your rating and its status will appear in your <a href="{{ route('passenger.dashboard') }}">Passenger Dashboard</a>.</span>
+                <a href="{{ route('passenger.dashboard') }}" class="rate-session-link" aria-label="Open Passenger Dashboard"><i class="bi bi-arrow-up-right-circle" aria-hidden="true"></i></a>
+            </div>
+        @endif
+
         @if ($errors->any())
             <div class="rate-alert">
                 <i class="bi bi-exclamation-triangle-fill" aria-hidden="true" style="margin-top: 0.15rem;"></i>
@@ -281,7 +304,6 @@
                             </div>
                             <div style="margin-top:0.6rem;">
                                 <label for="passenger_email" class="rate-label"><i class="bi bi-envelope" style="color:#4f46e5;"></i> Email (for status updates)</label>
-                                @php $linkedPassenger = auth()->check() && auth()->user()->isPassenger(); @endphp
                                 {{-- Signed-in passengers get their Google address
                                      locked in: the controller ignores anything typed
                                      here while they are signed in, so a read-only

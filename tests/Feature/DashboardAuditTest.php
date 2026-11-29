@@ -1036,9 +1036,20 @@ class DashboardAuditTest extends TestCase
 
     public function test_rate_form_shows_email_field_with_privacy_reassurance()
     {
+        config()->set('services.google.client_id', 'test-client-id');
+        config()->set('services.google.client_secret', 'test-client-secret');
         $op = $this->makeOperator('active');
 
+        // A guest sees the Google gate before the rating form.
         $this->get('/rate/' . $op->qr_code)
+            ->assertOk()
+            ->assertSee('Sign in to rate your ride', false)
+            ->assertSee('Continue with Google', false)
+            ->assertDontSee('Email (for status updates)', false);
+
+        // Signed-in passengers go straight to the form.
+        $this->actingAs($this->makeUser('passenger'))
+            ->get('/rate/' . $op->qr_code)
             ->assertOk()
             ->assertSee('Email (for status updates)', false)
             ->assertSee('No one can see your identity', false);
@@ -1339,11 +1350,11 @@ class DashboardAuditTest extends TestCase
             ->assertSee('cancelled', false);
     }
 
-    public function test_google_connect_lands_back_on_the_complaint_form_with_a_continue_message()
+    public function test_google_connect_lands_back_on_the_complaint_form_ready_to_rate()
     {
-        // The passenger was mid-complaint when they hit Continue with Google.
-        // Coming back must return them to that very form — not the dashboard —
-        // and tell them the only steps left: attach proof, then submit.
+        // The passenger came from a scanned QR (or hit Continue with Google
+        // mid-complaint). Coming back must return them to that very form — not
+        // the dashboard — and tell them they can finish rating right there.
         config()->set('services.google.client_id', 'test-client-id');
         config()->set('services.google.client_secret', 'test-client-secret');
         $op = $this->makeOperator('active');
@@ -1367,11 +1378,11 @@ class DashboardAuditTest extends TestCase
 
         $status = (string) session('status');
         $this->assertStringContainsString('continue@example.com', $status);
-        $this->assertStringContainsString('Continue your complaint', $status);
+        $this->assertStringContainsString('Rate your trip below', $status);
 
         $this->get('/rate/' . $op->qr_code)
             ->assertOk()
-            ->assertSee('Continue your complaint', false)
+            ->assertSee('Rate your trip below', false)
             // Connected, back on the same form, ready for proof + submit.
             ->assertSee('You are connected as', false)
             ->assertSee('continue@example.com', false)

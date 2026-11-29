@@ -208,6 +208,8 @@ class StructureAuditTest extends TestCase
     public function test_rate_page_phone_shell_structure()
     {
         $operator = $this->makeOperator();
+        // The rating shell renders after the guest sign-in gate.
+        $this->actingAs($this->makeUser('passenger'));
         $response = $this->get('/rate/' . $operator->qr_code);
         $response->assertOk();
 

@@ -74,6 +74,15 @@ class RatingController extends Controller
     public function showRateForm(Request $request, $qrCode, $todaId = null)
     {
         $operator = $this->findRateableOperator($qrCode);
+
+        // A scanned QR always opens with the Google sign-in gate for guests.
+        // Once Google proves the account, the callback returns to this exact
+        // URL and the rating screen renders normally. Signed-in passengers
+        // skip the gate; a signed-in staff account still gets its own notice.
+        if ($gate = $this->googleSignInGate($request, $operator)) {
+            return $gate;
+        }
+
         $todas = $operator->getRateableTodas();
 
         // A live suspension hides its TODA from the passenger entirely: the
@@ -432,6 +441,31 @@ class RatingController extends Controller
         $issue = $this->rateabilityIssue($operator, $selectedToda);
 
         return $issue ? $this->reportView($operator, $selectedToda, $issue) : null;
+    }
+
+    /**
+     * Every QR scan starts with Google sign-in: the complaint then belongs to
+     * that account and can be tracked in the Passenger Dashboard. The gate is
+     * skipped for signed-in users and when OAuth is not configured, so the
+     * legacy guest form remains available as a fallback.
+     */
+    private function googleSignInGate(Request $request, Operator $operator)
+    {
+        if (
+            $request->user()
+            || !config('services.google.client_id')
+            || !config('services.google.client_secret')
+        ) {
+            return null;
+        }
+
+        return response()
+            ->view('rate.google-gate', [
+                'operator' => $operator,
+                'intended' => $request->getRequestUri(),
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     /**

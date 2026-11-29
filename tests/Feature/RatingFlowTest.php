@@ -279,6 +279,8 @@ class RatingFlowTest extends TestCase
     {
         $operator = $this->makeActiveOperator();
         $operator->update(['status' => 'inactive']);
+        // Guests see the sign-in gate first; check the block behind it.
+        $this->actingAs($this->makeOfficer('passenger'));
 
         $this->get('/rate/' . $operator->qr_code)
             ->assertOk()

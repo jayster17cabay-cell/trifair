@@ -154,6 +154,8 @@ class FranchiseFlowTest extends TestCase
     public function test_expired_franchise_blocks_new_ratings()
     {
         $operator = $this->makeOperator();
+        // QR scans are gated for guests; test the rating block as a passenger.
+        $this->actingAs($this->makeUser('passenger'));
 
         FranchiseTerm::create([
             'operator_id' => $operator->id,
@@ -377,6 +379,7 @@ class FranchiseFlowTest extends TestCase
     public function test_expired_franchise_page_shows_even_when_operator_is_inactive()
     {
         $operator = $this->makeOperator('inactive');
+        $this->actingAs($this->makeUser('passenger'));
 
         FranchiseTerm::create([
             'operator_id' => $operator->id,

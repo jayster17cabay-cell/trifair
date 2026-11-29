@@ -184,7 +184,7 @@ class SocialiteController extends Controller
             // thing left is attaching proof and submitting.
             $target = $this->validIntended($intended);
             $status = str_starts_with(ltrim($target, '/'), 'rate/')
-                ? "You are now connected as {$user->email}. Continue your complaint — add proof, then submit the rating."
+                ? "You're signed in as {$user->email}. Rate your trip below — your complaint will appear in your Passenger Dashboard."
                 : "You are now signed in as {$user->email}.";
 
             return redirect()->to($target)->with('status', $status);
