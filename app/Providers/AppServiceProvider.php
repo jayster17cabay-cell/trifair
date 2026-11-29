@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\ViewComposers\NotificationComposer;
+use App\Http\ViewComposers\TfrbReviewComposer;
 use App\Mail\Transport\GmailApiTransport;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -39,5 +40,6 @@ class AppServiceProvider extends ServiceProvider
         }
 
         View::composer(['layouts.tfrb-officer', 'layouts.superadmin', 'layouts.president', 'notifications.index'], NotificationComposer::class);
+        View::composer('layouts.tfrb-officer', TfrbReviewComposer::class);
     }
 }

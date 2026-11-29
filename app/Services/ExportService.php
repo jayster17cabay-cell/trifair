@@ -125,6 +125,15 @@ class ExportService
         return $this->dispatch('activity-logs', $headers, $rows, $format);
     }
 
+    /**
+     * Generic table export used by purpose-built packets (for example the
+     * TFRB renewal decision packet). Keeps CSV/Word/print output consistent.
+     */
+    public function table(string $name, array $headers, array $rows, string $format, array $context = []): Response
+    {
+        return $this->dispatch($name, $headers, $rows, $format, $context);
+    }
+
     /* ──────────────────── Legacy CSV shorthands ──────────────── */
 
     public function operatorsCsv(\Illuminate\Support\Collection $operators): Response

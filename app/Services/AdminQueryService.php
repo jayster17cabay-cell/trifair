@@ -27,6 +27,7 @@ class AdminQueryService
         $allowStar = ['1', '2'];
         $ratingFilter = in_array($ratingKey, $allowStar, true) ? (int) $ratingKey : null;
         $search = trim((string) $request->query('search'));
+        $operatorId = (int) $request->query('operator_id', 0);
 
         $allowedFilters = ['', 'all', 'open', 'rejected', 'solved'];
         if (!in_array($filter, $allowedFilters, true)) {
@@ -78,6 +79,12 @@ class AdminQueryService
             // Presidents only see complaints routed to them (including
             // ones they have forwarded — they keep visibility to monitor).
             $base->where('routed_to', $president->id);
+        }
+
+        // Readiness deep links from the TFRB dashboard/watchlist scope the
+        // queue to one operator without changing the default staff view.
+        if ($operatorId > 0) {
+            $base->where('operator_id', $operatorId);
         }
 
         $applyStatusFilter = function ($query, string $filter) {
@@ -180,7 +187,7 @@ class AdminQueryService
             ->paginate(20, ['*'], $pageName)
             ->withQueryString();
 
-        return compact('complaints', 'filter', 'ratingFilter', 'search', 'openCount', 'rejectedCount', 'solvedCount', 'totalCount', 'star1Count', 'star2Count', 'proofsTotal', 'source', 'sourceCounts') + ['presidentMode' => (bool) $president];
+        return compact('complaints', 'filter', 'ratingFilter', 'search', 'operatorId', 'openCount', 'rejectedCount', 'solvedCount', 'totalCount', 'star1Count', 'star2Count', 'proofsTotal', 'source', 'sourceCounts') + ['presidentMode' => (bool) $president];
     }
 
     /**
@@ -286,8 +293,12 @@ class AdminQueryService
     {
         $filter = $request->query('filter', 'pending');
         $search = trim((string) $request->query('search'));
+        $operatorId = (int) $request->query('operator_id', 0);
 
         $base = SuspensionViolation::query();
+        if ($operatorId > 0) {
+            $base->where('operator_id', $operatorId);
+        }
 
         $counts = (clone $base)->selectRaw(
             'COUNT(*) as total_count'
@@ -333,7 +344,7 @@ class AdminQueryService
             ->paginate(20)
             ->withQueryString();
 
-        return compact('violations', 'filter', 'search', 'pendingCount', 'reviewedCount', 'solvedCount', 'totalCount', 'proofsTotal');
+        return compact('violations', 'filter', 'search', 'operatorId', 'pendingCount', 'reviewedCount', 'solvedCount', 'totalCount', 'proofsTotal');
     }
 
     /**

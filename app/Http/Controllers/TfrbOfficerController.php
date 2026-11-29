@@ -13,6 +13,7 @@ use App\Services\AdminQueryService;
 use App\Services\ExportService;
 use App\Services\OperatorAdminService;
 use App\Services\RatingAdminService;
+use App\Services\RenewalReadinessService;
 use App\Services\SuspensionViolationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,11 +31,73 @@ class TfrbOfficerController extends Controller
             'recentLimit' => 5,
         ]);
 
+        $readiness = app(RenewalReadinessService::class);
+        $board = $readiness->board([], false);
+        $reviewCounts = $readiness->reviewCounts();
+
         if (request()->wantsJson()) {
-            return response()->json(app(AdminDashboardService::class)->liveJson($stats));
+            return response()->json(app(AdminDashboardService::class)->liveJson($stats) + $reviewCounts + [
+                'clearCount' => $board['summary']['clearCount'],
+                'forReviewCount' => $board['summary']['forReviewCount'],
+                'holdCount' => $board['summary']['holdCount'],
+                'expiringSoonCount' => $board['summary']['expiringSoonCount'],
+            ]);
         }
 
-        return view('tfrb-officer.dashboard', $stats);
+        return view('tfrb-officer.dashboard', $stats + [
+            'readinessRows' => $board['allRows'],
+            'readinessSummary' => $board['summary'],
+            'reviewCounts' => $reviewCounts,
+            'recentReviewActivity' => $readiness->recentReviewActivity(5),
+        ]);
+    }
+
+    /**
+     * Read-only oversight board for franchise renewal readiness. No renewal
+     * action is available here — the board only assembles review evidence.
+     */
+    public function renewalWatchlist(Request $request)
+    {
+        $filters = [
+            'risk' => (string) $request->query('risk', 'all'),
+            'toda_id' => (int) $request->query('toda_id', 0),
+            'search' => trim((string) $request->query('search', '')),
+        ];
+
+        if (!in_array($filters['risk'], ['all', 'clear', 'for-review', 'hold'], true)) {
+            $filters['risk'] = 'all';
+        }
+
+        $board = app(RenewalReadinessService::class)->board($filters);
+
+        return view('tfrb-officer.renewal-watchlist', $filters + $board + [
+            'todas' => Toda::orderBy('name')->get(),
+        ]);
+    }
+
+    /**
+     * Printable/exportable evidence packet for one operator. `format=csv`,
+     * `word` and `pdf` use ExportService; the default is the print-ready view.
+     */
+    public function decisionPacket(Operator $operator, Request $request)
+    {
+        $readiness = app(RenewalReadinessService::class);
+        $packet = $readiness->packetData($operator);
+        $format = strtolower((string) $request->query('format', 'print'));
+
+        if (in_array($format, ['csv', 'word', 'pdf'], true)) {
+            $export = $readiness->packetExport($packet);
+
+            return app(ExportService::class)->table(
+                'renewal-decision-packet',
+                $export['headers'],
+                $export['rows'],
+                $format,
+                $export['context']
+            );
+        }
+
+        return view('tfrb-officer.renewal-packet', compact('packet'));
     }
 
     public function operators(Request $request)

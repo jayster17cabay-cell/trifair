@@ -1,12 +1,12 @@
 @extends('layouts.tfrb-officer')
 
-@section('title', 'Manage TODA Presidents')
+@section('title', 'TODA Presidents')
 
 @section('content')
 <div class="tw-page-head">
     <div>
-        <h1 class="tw-page-title"><i class="bi bi-award mr-2 text-gold"></i>TODA President Management</h1>
-        <p class="tw-page-sub">Assign a president to oversee the members of each TODA</p>
+        <h1 class="tw-page-title"><i class="bi bi-award mr-2 text-gold"></i>TODA Presidents</h1>
+        <p class="tw-page-sub">Review presidents assigned to oversee the members of each TODA</p>
     </div>
 </div>
 

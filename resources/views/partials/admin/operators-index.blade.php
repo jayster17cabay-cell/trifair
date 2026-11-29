@@ -15,11 +15,11 @@
         </h1>
         <p class="tw-page-sub">
             @if ($currentStatus === 'pending')
-                Review and approve new operator registrations
+                Review pending operator registrations
             @elseif ($currentStatus === 'archived')
                 Archived operators are hidden from active lists but keep their rating history
             @else
-                Manage all registered motorcycle operators
+                Review all registered motorcycle operators
             @endif
         </p>
     </div>

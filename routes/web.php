@@ -140,10 +140,12 @@ Route::post('/email/resend', function (\Illuminate\Http\Request $request) {
 
 Route::middleware(['auth', 'role:tfrb_officer'])->prefix('tfrb-officer')->name('tfrb-officer.')->group(function () {
     Route::get('/dashboard', [TfrbOfficerController::class, 'dashboard'])->name('dashboard');
+    Route::get('/renewal-watchlist', [TfrbOfficerController::class, 'renewalWatchlist'])->name('renewal-watchlist');
     Route::get('/operators', [TfrbOfficerController::class, 'operators'])->name('operators');
     Route::get('/operators/create', [TfrbOfficerController::class, 'createOperator'])->name('operators.create');
     Route::post('/operators', [TfrbOfficerController::class, 'storeOperator'])->name('operators.store');
     Route::get('/operators/{operator}/edit', [TfrbOfficerController::class, 'editOperator'])->name('operators.edit');
+    Route::get('/operators/{operator}/decision-packet', [TfrbOfficerController::class, 'decisionPacket'])->name('operators.decision-packet');
     Route::put('/operators/{operator}', [TfrbOfficerController::class, 'updateOperator'])->name('operators.update');
     Route::delete('/operators/{operator}', [TfrbOfficerController::class, 'destroyOperator'])->name('operators.destroy');
     Route::get('/operators/{operator}/qrcode', [TfrbOfficerController::class, 'showQrCode'])->name('operators.qrcode');

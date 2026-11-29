@@ -10,7 +10,9 @@
                            ['label' => string|null, 'links' => [
                                ['label', 'icon', 'match' (route pattern), 'route' (name),
                                 'href' (optional explicit url), 'badge' (int|null),
-                                'active' (bool|null override), 'gold' (bool)]
+                                'staticBadge' (bool, keeps review counts out of
+                                the notification live-poll), 'active' (bool|null
+                                override), 'gold' (bool)]
                            ]]
     The content section is yielded from the extending view.
 --}}
@@ -110,7 +112,11 @@
                             {{ $link['label'] }}
                             @if (isset($link['badge']))
                                 @php $sidebarBadge = (int) $link['badge']; @endphp
-                                <span data-unread-badge class="tw-sidebar-badge" data-live="unreadCount" style="display: {{ $sidebarBadge > 0 ? '' : 'none' }}">{{ $sidebarBadge }}</span>
+                                @if (!empty($link['staticBadge']))
+                                    <span data-review-badge class="tw-sidebar-badge" style="display: {{ $sidebarBadge > 0 ? '' : 'none' }}">{{ $sidebarBadge }}</span>
+                                @else
+                                    <span data-unread-badge class="tw-sidebar-badge" data-live="unreadCount" style="display: {{ $sidebarBadge > 0 ? '' : 'none' }}">{{ $sidebarBadge }}</span>
+                                @endif
                             @endif
                         </a>
                     @endforeach
