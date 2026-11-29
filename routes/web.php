@@ -181,7 +181,6 @@ Route::middleware(['auth', 'role:tfrb_officer'])->prefix('tfrb-officer')->name('
     Route::post('/operators/{operator}/reset-password', [TfrbOfficerController::class, 'resetPassword'])->name('operators.resetPassword');
     Route::post('/operators/{operator}/franchise', [TfrbOfficerController::class, 'issueFranchise'])->name('operators.franchise.issue');
     Route::put('/operators/{operator}/franchise', [TfrbOfficerController::class, 'updateFranchise'])->name('operators.franchise.update');
-    Route::post('/operators/{operator}/franchise/renew', [TfrbOfficerController::class, 'renewFranchise'])->name('operators.franchise.renew');
     Route::get('/operators/export', [TfrbOfficerController::class, 'exportOperators'])->name('operators.export');
     Route::get('/reports/export', [TfrbOfficerController::class, 'exportReports'])->name('reports.export');
     Route::get('/ratings/export', [TfrbOfficerController::class, 'exportRatings'])->name('ratings.export');

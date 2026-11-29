@@ -128,38 +128,6 @@ class FranchiseFlowTest extends TestCase
         $this->assertSame(1, FranchiseTerm::where('operator_id', $operator->id)->count());
     }
 
-    public function test_renew_closes_old_term_and_starts_a_new_one_at_zero()
-    {
-        $admin = $this->makeUser('superadmin');
-        $officer = $this->makeUser('tfrb_officer');
-        $operator = $this->makeOperator();
-
-        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $operator), [
-            'franchise_no' => 'FR-1000',
-            'valid_until' => '2026-12-31',
-        ])->assertRedirect();
-
-        $operator->unsetRelation('currentTerm');
-        $oldTerm = $operator->currentTerm;
-        $this->makeRating($operator, 5, $oldTerm);
-
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $operator), [
-            'franchise_no' => 'FR-1001',
-            'valid_until' => '2027-12-31',
-        ])->assertRedirect();
-
-        $this->assertSame(FranchiseTerm::STATUS_ENDED, $oldTerm->fresh()->status);
-
-        $operator->unsetRelation('currentTerm');
-        $newTerm = $operator->currentTerm;
-        $this->assertNotNull($newTerm);
-        $this->assertNotSame($oldTerm->id, $newTerm->id);
-        $this->assertSame($oldTerm->id, $newTerm->renewed_from_id);
-        $this->assertSame('FR-1001', $newTerm->franchise_no);
-
-        $this->assertSame(0, $operator->termCountableRatings($newTerm)->count());
-        $this->assertSame(1, $operator->countableRatings()->count());
-    }
 
     public function test_new_rating_is_tagged_to_the_current_term()
     {
@@ -223,11 +191,11 @@ class FranchiseFlowTest extends TestCase
             'franchise_no' => 'FR-4000',
         ]);
 
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $operator), [
+        $this->actingAs($officer)->put(route('tfrb-officer.operators.franchise.update', $operator), [
             'franchise_no' => 'FR-4001',
         ])->assertRedirect();
 
-        $this->assertSame(2, FranchiseTerm::where('operator_id', $operator->id)->count());
+        $this->assertSame(1, FranchiseTerm::where('operator_id', $operator->id)->count());
     }
 
     public function test_operator_pages_render_with_a_franchise_term()
@@ -405,26 +373,6 @@ class FranchiseFlowTest extends TestCase
             ->assertSee('Your franchise has expired', false);
     }
 
-    public function test_renewing_reactivates_an_expired_operator()
-    {
-        $officer = $this->makeUser('tfrb_officer');
-        $operator = $this->makeOperator('inactive');
-
-        FranchiseTerm::create([
-            'operator_id' => $operator->id,
-            'franchise_no' => 'FR-EXPIRED',
-            'issued_at' => '2024-01-01',
-            'valid_until' => now()->subDay()->toDateString(),
-            'status' => FranchiseTerm::STATUS_ACTIVE,
-        ]);
-
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $operator), [
-            'franchise_no' => 'FR-RENEWED',
-            'valid_until' => now()->addYear()->toDateString(),
-        ])->assertRedirect();
-
-        $this->assertSame('active', $operator->fresh()->status);
-    }
 
     public function test_expired_franchise_page_shows_even_when_operator_is_inactive()
     {
@@ -517,40 +465,6 @@ class FranchiseFlowTest extends TestCase
         $this->assertSame('active', $valid->fresh()->status);
     }
 
-    public function test_dashboard_active_count_recovers_after_renewal()
-    {
-        $service = app(\App\Services\AdminDashboardService::class);
-        $service->flush();
-
-        $officer = $this->makeUser('tfrb_officer');
-        $toda = $this->makeToda();
-
-        $operator = $this->makeOperator('active');
-        $operator->forceFill(['toda_id' => $toda->id])->save();
-
-        FranchiseTerm::create([
-            'operator_id' => $operator->id,
-            'franchise_no' => 'FR-EXPIRED',
-            'issued_at' => '2024-01-01',
-            'valid_until' => now()->subDay()->toDateString(),
-            'status' => FranchiseTerm::STATUS_ACTIVE,
-        ]);
-
-        Operator::deactivateExpiredFranchises();
-        $this->assertSame('inactive', $operator->fresh()->status);
-
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $operator), [
-            'franchise_no' => 'FR-RENEWED',
-            'valid_until' => now()->addYear()->toDateString(),
-        ])->assertRedirect();
-
-        $this->assertSame('active', $operator->fresh()->status);
-
-        $card = collect($service->stats(['includeOfficers' => true])['todaStats'])
-            ->firstWhere('id', $toda->id);
-        $this->assertSame(1, (int) $card->operators_count);
-        $this->assertSame(1, (int) $card->active_operators_count);
-    }
 
     /**
      * A TODA president keeps their own Operator row and rides with the members,
@@ -595,60 +509,7 @@ class FranchiseFlowTest extends TestCase
             ->assertSee('FR-PRES-1', false);
     }
 
-    public function test_admin_can_renew_a_toda_presidents_franchise()
-    {
-        $admin = $this->makeUser('superadmin');
-        $officer = $this->makeUser('tfrb_officer');
-        $president = $this->makePresidentOperator();
 
-        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $president), [
-            'franchise_no' => 'FR-PRES-2',
-            'issued_at' => now()->subYear()->toDateString(),
-            'valid_until' => now()->subDay()->toDateString(),
-        ])->assertRedirect();
-
-        // The lapsed term deactivates a president exactly like it deactivates
-        // any member — which is only useful if an admin can renew them back.
-        Operator::deactivateExpiredFranchises();
-        $this->assertSame('inactive', $president->fresh()->status);
-
-        $president->unsetRelation('currentTerm');
-        $oldTerm = $president->currentTerm;
-
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $president), [
-            'franchise_no' => 'FR-PRES-3',
-            'valid_until' => now()->addYear()->toDateString(),
-        ])->assertRedirect()->assertSessionHas('success');
-
-        $this->assertSame(FranchiseTerm::STATUS_ENDED, $oldTerm->fresh()->status);
-
-        $president->unsetRelation('currentTerm');
-        $newTerm = $president->currentTerm;
-        $this->assertNotNull($newTerm);
-        $this->assertSame('FR-PRES-3', $newTerm->franchise_no);
-        $this->assertSame($oldTerm->id, $newTerm->renewed_from_id);
-        $this->assertSame('active', $president->fresh()->status);
-    }
-
-    public function test_tfrb_officer_can_renew_a_toda_presidents_franchise()
-    {
-        $admin = $this->makeUser('superadmin');
-        $officer = $this->makeUser('tfrb_officer');
-        $president = $this->makePresidentOperator();
-
-        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $president), [
-            'franchise_no' => 'FR-PRES-4',
-            'valid_until' => now()->addYear()->toDateString(),
-        ])->assertRedirect();
-
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $president), [
-            'franchise_no' => 'FR-PRES-5',
-            'valid_until' => now()->addYears(2)->toDateString(),
-        ])->assertRedirect()->assertSessionHas('success');
-
-        $president->unsetRelation('currentTerm');
-        $this->assertSame('FR-PRES-5', $president->currentTerm->franchise_no);
-    }
 
     public function test_dashboard_operator_counts_include_toda_presidents()
     {
@@ -685,53 +546,7 @@ class FranchiseFlowTest extends TestCase
         return $term;
     }
 
-    public function test_expired_president_cannot_sign_in_until_the_franchise_is_renewed()
-    {
-        $officer = $this->makeUser('tfrb_officer');
-        $president = $this->makePresidentOperator();
-        $credentials = ['email' => $president->user->email, 'password' => 'password123'];
 
-        $this->lapseFranchiseOf($president);
-        $this->assertSame('inactive', $president->fresh()->status);
-
-        $this->post('/login', $credentials)->assertRedirect(route('dashboard'));
-
-        $this->assertAuthenticatedAs($president->user);
-
-        $this->actingAs($president->user)
-            ->get('/president/dashboard')
-            ->assertOk()
-            ->assertSee('Your franchise has expired', false);
-
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $president), [
-            'franchise_no' => 'FR-PRES-FRESH',
-            'valid_until' => now()->addYear()->toDateString(),
-        ])->assertRedirect();
-
-        $this->post('/login', $credentials)->assertRedirect(route('dashboard'));
-    }
-
-    public function test_lapsed_president_is_logged_out_of_the_president_console()
-    {
-        $president = $this->makePresidentOperator();
-        $this->lapseFranchiseOf($president);
-
-        $this->actingAs($president->user)
-            ->get('/president/dashboard')
-            ->assertOk()
-            ->assertSee('Your franchise has expired', false);
-
-        $officer = $this->makeUser('tfrb_officer');
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $president), [
-            'franchise_no' => 'FR-PRES-OPEN',
-            'valid_until' => now()->addYear()->toDateString(),
-        ])->assertRedirect();
-
-        $this->actingAs($president->user->fresh())
-            ->get('/president/dashboard')
-            ->assertOk()
-            ->assertDontSee('Your franchise has expired', false);
-    }
 
     public function test_lapsed_president_is_locked_out_of_the_operator_screens_too()
     {

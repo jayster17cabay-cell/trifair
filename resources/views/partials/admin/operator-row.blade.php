@@ -101,7 +101,7 @@
         'canIssueFranchise' => $canIssueFranchise,
         'issueUrl' => $routePrefix === 'tfrb-officer' ? route($routePrefix . '.operators.franchise.issue', $operator) : null,
         'updateUrl' => $routePrefix === 'tfrb-officer' ? route($routePrefix . '.operators.franchise.update', $operator) : null,
-        'renewUrl' => $routePrefix === 'tfrb-officer' ? route($routePrefix . '.operators.franchise.renew', $operator) : null,
+        'renewUrl' => null,
     ];
 @endphp
 
@@ -188,15 +188,6 @@
                         data-franchise-mode="{{ $currentTerm ? 'edit' : 'issue' }}">
                     <i class="bi {{ $currentTerm ? 'bi-pencil-square' : 'bi-patch-check' }}"></i>
                 </button>
-                @if ($currentTerm)
-                    <button type="button" class="tw-btn tw-btn-sm tw-btn-outline-gold"
-                            title="Renew franchise"
-                            aria-label="Renew franchise for {{ $operatorName }}"
-                            data-franchise-open='@json($viewData)'
-                            data-franchise-mode="renew">
-                        <i class="bi bi-arrow-repeat"></i>
-                    </button>
-                @endif
             @endif
 
             {{-- More actions --}}
