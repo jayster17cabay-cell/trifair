@@ -83,6 +83,7 @@
                             </button>
                         @endif
                     @endif
+                    @if ($routePrefix !== 'tfrb-officer')
                     <form action="{{ route($routePrefix . '.presidents.destroy', $president) }}" method="POST" onsubmit="return confirm('Remove ' . @js($president->name) . ' as TODA President? Their account will go back to being a regular operator.')">
                         @csrf
                         @method('DELETE')
@@ -90,6 +91,7 @@
                             <i class="bi bi-person-x"></i>
                         </button>
                     </form>
+                    @endif
                 </div>
             </td>
         </tr>

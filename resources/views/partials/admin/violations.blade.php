@@ -66,6 +66,7 @@
     </form>
 </div>
 
+@php $readOnly = $readOnly ?? false; @endphp
 @forelse ($violations as $violation)
     @php
         $statusBadge = $violation->is_solved
@@ -171,6 +172,7 @@
                     @endforeach
                 </div>
             @endif
+            @unless ($readOnly)
             <form method="POST" action="{{ route($routePrefix . '.violations.reply', $violation->id) }}" class="flex flex-col gap-2">
                 @csrf
                 <textarea name="message" rows="2" maxlength="1000" required class="tw-textarea w-full bg-white" placeholder="Reply to the passenger..."></textarea>
@@ -178,9 +180,11 @@
                     <button type="submit" class="tw-btn tw-btn-sm tw-btn-navy"><i class="bi bi-send-fill"></i> Reply</button>
                 </div>
             </form>
+            @endunless
         </div>
 
-        {{-- Actions --}}
+        {{-- Actions (superadmin only for TFRB officers) --}}
+        @unless ($readOnly)
         <div class="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3">
             @if (!$violation->is_solved)
                 @if (!$violation->is_reviewed)
@@ -208,6 +212,7 @@
                 </form>
             @endif
         </div>
+        @endunless
     </div>
 @empty
     <div class="tw-empty py-16">

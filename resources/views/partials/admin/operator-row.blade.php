@@ -88,7 +88,7 @@
         'suspensionUntil' => $isSuspended ? $suspension->suspended_until->format('M d, Y') : null,
         'suspensionBy' => ($isSuspended && $suspension->suspender) ? $suspension->suspender->name : null,
         'todas' => $operatorTodaList->map(fn ($t) => ['id' => $t->id, 'name' => $t->name])->values(),
-        'editUrl' => route($routePrefix . '.operators.edit', $operator),
+        'editUrl' => $routePrefix === 'tfrb-officer' ? null : route($routePrefix . '.operators.edit', $operator),
         'qrUrl' => route($routePrefix . '.operators.qrcode', $operator),
         'franchiseNo' => $franchiseNo,
         'franchiseIssued' => optional($currentTerm ? $currentTerm->issued_at : null)->format('M d, Y'),
@@ -203,6 +203,7 @@
                      class="tw-dropdown right-0 top-full z-50 mt-1 min-w-[13rem] py-1.5">
                     @if ($operator->isArchived())
                         <div class="tw-dropdown-label">Archived</div>
+                        @if ($routePrefix !== 'tfrb-officer')
                         <form action="{{ route($routePrefix . '.operators.restore', $operator) }}" method="POST">
                             @csrf
                             @method('PATCH')
@@ -210,8 +211,10 @@
                                 <i class="bi bi-arrow-counterclockwise"></i>Restore operator
                             </button>
                         </form>
+                        @endif
                     @elseif (in_array($operator->status, ['pending', 'rejected'], true))
                         <div class="tw-dropdown-label">Review registration</div>
+                        @if ($routePrefix !== 'tfrb-officer')
                         <form action="{{ route($routePrefix . '.operators.approve', $operator) }}" method="POST">
                             @csrf
                             @method('PATCH')
@@ -226,15 +229,18 @@
                                 <i class="bi bi-x-circle"></i>Reject
                             </button>
                         </form>
+                        @endif
                     @else
                         @php
                             $suspendPayload = ['name' => $operatorName, 'toda' => $todaName, 'suspendUrl' => route($routePrefix . '.operators.suspend', $operator)];
                         @endphp
 
                         <div class="tw-dropdown-label">Manage</div>
+                        @if ($routePrefix !== 'tfrb-officer')
                         <a href="{{ route($routePrefix . '.operators.edit', $operator) }}" class="tw-dropdown-item">
                             <i class="bi bi-pencil"></i>Edit details
                         </a>
+                        @endif
                         @unless ($allTodasPresided)
                             @if ($assignableTodas->isEmpty())
                                 @php
@@ -271,12 +277,14 @@
 
                         <div class="tw-dropdown-divider"></div>
                         <div class="tw-dropdown-label">Account</div>
+                        @if ($routePrefix !== 'tfrb-officer')
                         <form action="{{ route($routePrefix . '.operators.resetPassword', $operator) }}" method="POST" onsubmit="return confirm(@js('Reset the password of ' . $operatorName . '? A temporary password will be e-mailed to them.'))">
                             @csrf
                             <button type="submit" class="tw-dropdown-item">
                                 <i class="bi bi-key"></i>Reset password
                             </button>
                         </form>
+                        @endif
                         @if ($operator->status === 'suspended')
                             <form action="{{ route($routePrefix . '.operators.suspend.end', $operator) }}" method="POST" onsubmit="return confirm(@js('End ' . $operatorName . '\'s suspension early?'))">
                                 @csrf
@@ -292,6 +300,7 @@
                             </button>
                         @endif
 
+                        @if ($routePrefix !== 'tfrb-officer')
                         <div class="tw-dropdown-divider"></div>
                         <form action="{{ route($routePrefix . '.operators.archive', $operator) }}" method="POST" onsubmit="return confirm(@js('Archive ' . $operatorName . '? They will be hidden from active lists but keep their rating history.'))">
                             @csrf
@@ -300,6 +309,7 @@
                                 <i class="bi bi-archive"></i>Archive
                             </button>
                         </form>
+                        @endif
                     @endif
                 </div>
             </div>

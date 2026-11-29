@@ -18,7 +18,7 @@
         'rating' => $rating,
         'routePrefix' => 'tfrb-officer',
         'actor' => 'staff',
-        'readOnly' => false,
+        'readOnly' => true,
         'standalone' => true,
     ])
 

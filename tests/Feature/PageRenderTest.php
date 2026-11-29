@@ -126,7 +126,6 @@ class PageRenderTest extends TestCase
                 '/tfrb-officer/dashboard',
                 '/tfrb-officer/operators',
                 '/tfrb-officer/operators/create',
-                '/tfrb-officer/operators/' . $operator->id . '/edit',
                 '/tfrb-officer/ratings',
                 '/tfrb-officer/complaints',
                 '/tfrb-officer/reports',
