@@ -24,9 +24,9 @@
                 </a>
             </div>
 
-            <div class="space-y-3">
+            <div class="space-y-2.5">
                 <div>
-                    <p class="mb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Review load</p>
+                    <p class="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Review load</p>
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Review load metrics">
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.complaints', ['source' => 'all', 'filter' => 'all']), 'icon' => 'bi-exclamation-triangle', 'value' => $reviewCounts['unreviewedComplaints'] ?? 0, 'label' => 'Unreviewed Complaints', 'live' => 'unreviewedComplaints']])
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.violations', ['filter' => 'all']), 'icon' => 'bi-flag', 'value' => $reviewCounts['openViolations'] ?? 0, 'label' => 'Open Violations', 'live' => 'openViolations']])
@@ -35,7 +35,7 @@
                 </div>
 
                 <div>
-                    <p class="mb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Compliance health</p>
+                    <p class="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Compliance health</p>
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Compliance health metrics">
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'clear']), 'icon' => 'bi-patch-check', 'value' => $readinessSummary['clearCount'], 'label' => 'Clear', 'live' => 'clearCount']])
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'for-review']), 'icon' => 'bi-eye', 'value' => $readinessSummary['forReviewCount'], 'label' => 'For review', 'live' => 'forReviewCount']])
@@ -45,7 +45,7 @@
                 </div>
 
                 <div>
-                    <p class="mb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Service quality</p>
+                    <p class="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Service quality</p>
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Service quality metrics">
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.operators'), 'icon' => 'bi-people', 'value' => $totalOperators, 'label' => 'Operators', 'live' => 'totalOperators']])
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.complaints', ['filter' => 'all', 'source' => 'all']), 'icon' => 'bi-chat-square-text', 'value' => $totalComplaints, 'label' => 'Complaints', 'live' => 'totalComplaints']])

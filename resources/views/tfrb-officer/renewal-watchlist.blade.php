@@ -10,8 +10,8 @@
     </div>
 </div>
 
-<div class="sticky top-[70px] z-20 -mx-4 mb-5 border-b border-slate-100 bg-white/95 px-4 pb-4 pt-3 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.25)] backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-    <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+<div class="sticky top-[70px] z-20 -mx-4 mb-4 border-b border-slate-100 bg-white/95 px-4 pb-3 pt-2.5 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.25)] backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+    <div class="grid grid-cols-2 gap-2 sm:gap-2.5 md:grid-cols-6">
         @php
             $statItems = [
                 ['num' => $summary['totalOperators'], 'label' => 'In scope', 'icon' => 'bi-people', 'chip' => 'bg-blue-50 text-blue-600'],
@@ -23,18 +23,18 @@
             ];
         @endphp
         @foreach ($statItems as $stat)
-            <div class="flex items-center gap-2.5 rounded-lg bg-slate-50 px-3 py-2.5">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {{ $stat['chip'] }}"><i class="bi {{ $stat['icon'] }}"></i></span>
-                <div class="min-w-0">
-                    <div class="text-base font-extrabold leading-none text-slate-800">{{ $stat['num'] }}</div>
-                    <div class="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">{{ $stat['label'] }}</div>
+            <div class="min-w-0 rounded-lg bg-slate-50 px-2.5 py-2">
+                <div class="flex items-center justify-between gap-1.5">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {{ $stat['chip'] }}"><i class="bi {{ $stat['icon'] }}"></i></span>
+                    <span class="text-[15px] font-extrabold leading-none text-slate-800">{{ $stat['num'] }}</span>
                 </div>
+                <div class="mt-1 truncate text-[10px] font-semibold text-slate-500">{{ $stat['label'] }}</div>
             </div>
         @endforeach
     </div>
 
-    <form method="GET" action="{{ route('tfrb-officer.renewal-watchlist') }}" class="mt-3.5 flex flex-wrap items-center gap-3">
-        <div>
+    <form method="GET" action="{{ route('tfrb-officer.renewal-watchlist') }}" class="mt-3 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end sm:gap-3">
+        <div class="min-w-0 sm:w-44">
             <label for="watchlist_risk" class="sr-only">Readiness</label>
             <select name="risk" id="watchlist_risk" class="tw-select py-2 text-xs" onchange="this.form.submit()" aria-label="Filter by readiness">
                 <option value="all" {{ $risk === 'all' ? 'selected' : '' }}>All readiness ({{ $summary['totalOperators'] }})</option>
@@ -43,7 +43,7 @@
                 <option value="hold" {{ $risk === 'hold' ? 'selected' : '' }}>Hold ({{ $summary['holdCount'] }})</option>
             </select>
         </div>
-        <div>
+        <div class="min-w-0 sm:w-52">
             <label for="watchlist_toda" class="sr-only">TODA</label>
             <select name="toda_id" id="watchlist_toda" class="tw-select py-2 text-xs" onchange="this.form.submit()" aria-label="Filter by TODA">
                 <option value="0">All TODAs</option>
@@ -52,10 +52,10 @@
                 @endforeach
             </select>
         </div>
-        <div class="ml-auto flex flex-wrap items-center gap-2">
-            <div class="tw-input-group rounded-xl border border-slate-200 bg-white shadow-sm transition focus-within:border-navy-500 focus-within:ring-2 focus-within:ring-navy-600/10">
+        <div class="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+            <div class="tw-input-group min-w-0 flex-1 sm:w-72 sm:flex-none">
                 <span class="tw-input-group-icon"><i class="bi bi-search"></i></span>
-                <input type="text" name="search" value="{{ $search }}" placeholder="Search operator, TODA, plate, franchise no." class="tw-input py-2.5 w-full sm:w-72" aria-label="Search renewal watchlist">
+                <input type="text" name="search" value="{{ $search }}" placeholder="Search operator, TODA, plate, franchise no." class="tw-input w-full py-2" aria-label="Search renewal watchlist">
             </div>
             <button type="submit" class="tw-btn tw-btn-sm tw-btn-navy"><i class="bi bi-search"></i><span class="hidden sm:inline">Search</span></button>
             @if ($search !== '' || $toda_id > 0 || $risk !== 'all')
@@ -68,7 +68,7 @@
 </div>
 
 @forelse ($rows as $row)
-    <div class="tw-card mb-3 p-4" data-renewal-row>
+    <div class="tw-card mb-2.5 p-3.5 sm:p-4" data-renewal-row>
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex min-w-0 items-start gap-3">
                 <div class="tw-avatar tw-avatar-sm bg-navy-700">{{ strtoupper(substr($row['name'], 0, 1)) }}</div>
@@ -89,7 +89,7 @@
             </div>
         </div>
 
-        <div class="mt-3 grid gap-3 text-xs sm:grid-cols-3">
+        <div class="mt-2.5 grid gap-2.5 text-xs sm:grid-cols-3">
             <div class="rounded-lg bg-slate-50 p-3">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Franchise</div>
                 <div class="mt-1 font-bold text-slate-800">{{ $row['franchiseNumber'] ?: 'No term on file' }}</div>
@@ -107,7 +107,7 @@
             </div>
         </div>
 
-        <div class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+        <div class="mt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
             <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Basis</span>
             @foreach ($row['reasons'] as $reason)
                 <span class="tw-badge tw-badge-gray">{{ $reason }}</span>
