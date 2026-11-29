@@ -270,7 +270,9 @@ class RenewalReadinessService
             ->select(
                 'operator_id',
                 DB::raw('COUNT(*) as unresolved_count'),
-                DB::raw('SUM(CASE WHEN is_reviewed = 0 THEN 1 ELSE 0 END) as unreviewed_count')
+                // Keep the boolean predicate database-agnostic: PostgreSQL
+                // rejects `is_reviewed = 0`, while SQLite accepts it.
+                DB::raw('SUM(CASE WHEN is_reviewed THEN 0 ELSE 1 END) as unreviewed_count')
             )
             ->groupBy('operator_id')
             ->get()

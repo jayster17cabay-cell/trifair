@@ -10,7 +10,9 @@ use App\Models\SuspensionViolation;
 use App\Models\Toda;
 use App\Models\User;
 use App\Services\AdminDashboardService;
+use App\Services\RenewalReadinessService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -144,6 +146,23 @@ class TfrbOversightRedesignTest extends TestCase
             ->assertJsonPath('unreviewedComplaints', 1)
             ->assertJsonPath('openViolations', 1)
             ->assertJsonPath('unreviewedRatings', 0);
+    }
+
+    public function test_readiness_queries_do_not_compare_boolean_columns_to_integer_literals(): void
+    {
+        $toda = $this->makeToda();
+        $this->makeComplaint($this->makeOperator($toda, 'Complaint Driver'));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app(RenewalReadinessService::class)->board([], false);
+        $sql = collect(DB::getQueryLog())->pluck('query')->implode(' ');
+        DB::disableQueryLog();
+
+        // SQLite tolerates `is_reviewed = 0`, but PostgreSQL treats the column
+        // as a boolean and throws SQLSTATE 42883. Keep the SQL portable.
+        $this->assertStringNotContainsString('is_reviewed = 0', $sql);
+        $this->assertStringNotContainsString('is_reviewed = 1', $sql);
     }
 
     public function test_watchlist_filters_operators_by_readiness_risk(): void
