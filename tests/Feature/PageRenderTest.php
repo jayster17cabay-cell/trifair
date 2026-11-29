@@ -129,7 +129,6 @@ class PageRenderTest extends TestCase
                 '/tfrb-officer/ratings',
                 '/tfrb-officer/complaints',
                 '/tfrb-officer/reports',
-                '/tfrb-officer/activity-logs',
                 '/tfrb-officer/presidents',
                 '/tfrb-officer/todas',
             ],

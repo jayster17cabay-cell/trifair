@@ -166,7 +166,6 @@ class StructureAuditTest extends TestCase
             '/tfrb-officer/complaints',
             '/tfrb-officer/ratings',
             '/tfrb-officer/reports',
-            '/tfrb-officer/activity-logs',
             '/tfrb-officer/settings',
             '/tfrb-officer/todas',
             '/notifications',

@@ -253,9 +253,6 @@ class DashboardAuditTest extends TestCase
             '/tfrb-officer/complaints?filter=bogus',
             '/tfrb-officer/reports',
             '/tfrb-officer/reports?toda_id=' . $toda->id . '&min_rating=bogus',
-            '/tfrb-officer/activity-logs',
-            '/tfrb-officer/activity-logs?category=review',
-            '/tfrb-officer/activity-logs?category=bogus',
             '/tfrb-officer/todas',
             '/tfrb-officer/presidents',
             '/tfrb-officer/presidents?search=' . urlencode($president->name),
@@ -423,7 +420,6 @@ class DashboardAuditTest extends TestCase
             '/tfrb-officer/ratings',
             '/tfrb-officer/complaints',
             '/tfrb-officer/reports',
-            '/tfrb-officer/activity-logs',
             '/tfrb-officer/todas',
             '/tfrb-officer/presidents',
         ];

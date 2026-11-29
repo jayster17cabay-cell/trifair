@@ -331,7 +331,6 @@ class FeatureImprovementsTest extends TestCase
             '/tfrb-officer/reports/export',
             '/tfrb-officer/ratings/export',
             '/tfrb-officer/complaints/export',
-            '/tfrb-officer/activity-logs/export',
         ] as $url) {
             $this->actingAs($officer)->get($url)->assertOk();
         }

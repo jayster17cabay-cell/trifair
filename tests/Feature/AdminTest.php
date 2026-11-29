@@ -163,7 +163,6 @@ class AdminTest extends TestCase
             '/tfrb-officer/complaints',
             '/tfrb-officer/ratings',
             '/tfrb-officer/reports',
-            '/tfrb-officer/activity-logs',
             '/tfrb-officer/todas',
             '/notifications',
         ] as $path) {

@@ -131,6 +131,7 @@ class FranchiseFlowTest extends TestCase
     public function test_renew_closes_old_term_and_starts_a_new_one_at_zero()
     {
         $admin = $this->makeUser('superadmin');
+        $officer = $this->makeUser('tfrb_officer');
         $operator = $this->makeOperator();
 
         $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $operator), [
@@ -142,7 +143,7 @@ class FranchiseFlowTest extends TestCase
         $oldTerm = $operator->currentTerm;
         $this->makeRating($operator, 5, $oldTerm);
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.renew', $operator), [
+        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $operator), [
             'franchise_no' => 'FR-1001',
             'valid_until' => '2027-12-31',
         ])->assertRedirect();
@@ -209,10 +210,11 @@ class FranchiseFlowTest extends TestCase
 
     public function test_tfrb_officer_administers_franchise()
     {
+        $admin = $this->makeUser('superadmin');
         $officer = $this->makeUser('tfrb_officer');
         $operator = $this->makeOperator();
 
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.issue', $operator), [
+        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $operator), [
             'franchise_no' => 'FR-4000',
         ])->assertRedirect();
 
@@ -220,10 +222,6 @@ class FranchiseFlowTest extends TestCase
             'operator_id' => $operator->id,
             'franchise_no' => 'FR-4000',
         ]);
-
-        $this->actingAs($officer)->put(route('tfrb-officer.operators.franchise.update', $operator), [
-            'franchise_no' => 'FR-4000-REV',
-        ])->assertRedirect();
 
         $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $operator), [
             'franchise_no' => 'FR-4001',
@@ -409,7 +407,7 @@ class FranchiseFlowTest extends TestCase
 
     public function test_renewing_reactivates_an_expired_operator()
     {
-        $admin = $this->makeUser('superadmin');
+        $officer = $this->makeUser('tfrb_officer');
         $operator = $this->makeOperator('inactive');
 
         FranchiseTerm::create([
@@ -420,7 +418,7 @@ class FranchiseFlowTest extends TestCase
             'status' => FranchiseTerm::STATUS_ACTIVE,
         ]);
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.renew', $operator), [
+        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $operator), [
             'franchise_no' => 'FR-RENEWED',
             'valid_until' => now()->addYear()->toDateString(),
         ])->assertRedirect();
@@ -524,7 +522,7 @@ class FranchiseFlowTest extends TestCase
         $service = app(\App\Services\AdminDashboardService::class);
         $service->flush();
 
-        $admin = $this->makeUser('superadmin');
+        $officer = $this->makeUser('tfrb_officer');
         $toda = $this->makeToda();
 
         $operator = $this->makeOperator('active');
@@ -541,7 +539,7 @@ class FranchiseFlowTest extends TestCase
         Operator::deactivateExpiredFranchises();
         $this->assertSame('inactive', $operator->fresh()->status);
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.renew', $operator), [
+        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $operator), [
             'franchise_no' => 'FR-RENEWED',
             'valid_until' => now()->addYear()->toDateString(),
         ])->assertRedirect();
@@ -600,6 +598,7 @@ class FranchiseFlowTest extends TestCase
     public function test_admin_can_renew_a_toda_presidents_franchise()
     {
         $admin = $this->makeUser('superadmin');
+        $officer = $this->makeUser('tfrb_officer');
         $president = $this->makePresidentOperator();
 
         $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $president), [
@@ -616,7 +615,7 @@ class FranchiseFlowTest extends TestCase
         $president->unsetRelation('currentTerm');
         $oldTerm = $president->currentTerm;
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.renew', $president), [
+        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $president), [
             'franchise_no' => 'FR-PRES-3',
             'valid_until' => now()->addYear()->toDateString(),
         ])->assertRedirect()->assertSessionHas('success');
@@ -633,10 +632,11 @@ class FranchiseFlowTest extends TestCase
 
     public function test_tfrb_officer_can_renew_a_toda_presidents_franchise()
     {
+        $admin = $this->makeUser('superadmin');
         $officer = $this->makeUser('tfrb_officer');
         $president = $this->makePresidentOperator();
 
-        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.issue', $president), [
+        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $president), [
             'franchise_no' => 'FR-PRES-4',
             'valid_until' => now()->addYear()->toDateString(),
         ])->assertRedirect();
@@ -687,7 +687,7 @@ class FranchiseFlowTest extends TestCase
 
     public function test_expired_president_cannot_sign_in_until_the_franchise_is_renewed()
     {
-        $admin = $this->makeUser('superadmin');
+        $officer = $this->makeUser('tfrb_officer');
         $president = $this->makePresidentOperator();
         $credentials = ['email' => $president->user->email, 'password' => 'password123'];
 
@@ -703,7 +703,7 @@ class FranchiseFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Your franchise has expired', false);
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.renew', $president), [
+        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $president), [
             'franchise_no' => 'FR-PRES-FRESH',
             'valid_until' => now()->addYear()->toDateString(),
         ])->assertRedirect();
@@ -721,8 +721,8 @@ class FranchiseFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Your franchise has expired', false);
 
-        $admin = $this->makeUser('superadmin');
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.renew', $president), [
+        $officer = $this->makeUser('tfrb_officer');
+        $this->actingAs($officer)->post(route('tfrb-officer.operators.franchise.renew', $president), [
             'franchise_no' => 'FR-PRES-OPEN',
             'valid_until' => now()->addYear()->toDateString(),
         ])->assertRedirect();
