@@ -99,8 +99,8 @@
         'franchiseExpiringSoon' => $franchiseExpiringSoon,
         'hasTerm' => (bool) $currentTerm,
         'canIssueFranchise' => $canIssueFranchise,
-        'issueUrl' => $routePrefix === 'superadmin' ? route($routePrefix . '.operators.franchise.issue', $operator) : null,
-        'updateUrl' => $routePrefix === 'superadmin' ? route($routePrefix . '.operators.franchise.update', $operator) : null,
+        'issueUrl' => $routePrefix === 'tfrb-officer' ? route($routePrefix . '.operators.franchise.issue', $operator) : null,
+        'updateUrl' => $routePrefix === 'tfrb-officer' ? route($routePrefix . '.operators.franchise.update', $operator) : null,
         'renewUrl' => $routePrefix === 'tfrb-officer' ? route($routePrefix . '.operators.franchise.renew', $operator) : null,
     ];
 @endphp
@@ -179,8 +179,8 @@
                 <i class="bi bi-eye"></i>
             </button>
 
-            {{-- Franchise: superadmin issues/edits; TFRB officer renews only --}}
-            @if ($routePrefix === 'superadmin' && $canIssueFranchise)
+            {{-- Franchise: TFRB officer issues/edits/renews; superadmin has no franchise management --}}
+            @if ($routePrefix === 'tfrb-officer' && $canIssueFranchise)
                 <button type="button" class="tw-btn tw-btn-sm tw-btn-outline-gold"
                         title="{{ $currentTerm ? 'Edit franchise' : 'Issue franchise' }}"
                         aria-label="{{ $currentTerm ? 'Edit franchise for ' : 'Issue franchise for ' }}{{ $operatorName }}"
@@ -188,14 +188,15 @@
                         data-franchise-mode="{{ $currentTerm ? 'edit' : 'issue' }}">
                     <i class="bi {{ $currentTerm ? 'bi-pencil-square' : 'bi-patch-check' }}"></i>
                 </button>
-            @elseif ($routePrefix === 'tfrb-officer' && $canIssueFranchise && $currentTerm)
-                <button type="button" class="tw-btn tw-btn-sm tw-btn-outline-gold"
-                        title="Renew franchise"
-                        aria-label="Renew franchise for {{ $operatorName }}"
-                        data-franchise-open='@json($viewData)'
-                        data-franchise-mode="renew">
-                    <i class="bi bi-arrow-repeat"></i>
-                </button>
+                @if ($currentTerm)
+                    <button type="button" class="tw-btn tw-btn-sm tw-btn-outline-gold"
+                            title="Renew franchise"
+                            aria-label="Renew franchise for {{ $operatorName }}"
+                            data-franchise-open='@json($viewData)'
+                            data-franchise-mode="renew">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </button>
+                @endif
             @endif
 
             {{-- More actions --}}

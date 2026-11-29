@@ -76,7 +76,7 @@ class FranchiseFlowTest extends TestCase
         $admin = $this->makeUser('superadmin');
         $operator = $this->makeOperator();
 
-        $res = $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $operator), [
+        $res = $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $operator), [
             'franchise_no' => 'FR-1234',
             'issued_at' => '2026-01-01',
             'valid_until' => '2027-01-01',
@@ -99,7 +99,7 @@ class FranchiseFlowTest extends TestCase
         $admin = $this->makeUser('superadmin');
         $operator = $this->makeOperator();
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $operator), [
+        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $operator), [
             'franchise_no' => 'FR-7788',
             'issued_at' => '2026-02-01',
             'valid_until' => '2027-02-01',
@@ -116,11 +116,11 @@ class FranchiseFlowTest extends TestCase
         $admin = $this->makeUser('superadmin');
         $operator = $this->makeOperator();
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $operator), [
+        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $operator), [
             'franchise_no' => 'FR-0001',
         ])->assertRedirect();
 
-        $res = $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $operator), [
+        $res = $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $operator), [
             'franchise_no' => 'FR-0002',
         ]);
 
@@ -134,7 +134,7 @@ class FranchiseFlowTest extends TestCase
         $officer = $this->makeUser('tfrb_officer');
         $operator = $this->makeOperator();
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $operator), [
+        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $operator), [
             'franchise_no' => 'FR-1000',
             'valid_until' => '2026-12-31',
         ])->assertRedirect();
@@ -214,7 +214,7 @@ class FranchiseFlowTest extends TestCase
         $officer = $this->makeUser('tfrb_officer');
         $operator = $this->makeOperator();
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $operator), [
+        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $operator), [
             'franchise_no' => 'FR-4000',
         ])->assertRedirect();
 
@@ -262,7 +262,7 @@ class FranchiseFlowTest extends TestCase
         ]);
         $this->makeRating($operator, 5, $term);
 
-        $this->actingAs($admin)->put(route('superadmin.operators.franchise.update', $operator), [
+        $this->actingAs($admin)->put(route('tfrb-officer.operators.franchise.update', $operator), [
             'franchise_no' => 'MTOP-2026-777',
             'issued_at' => '2026-01-01',
             'valid_until' => '2027-01-01',
@@ -578,7 +578,7 @@ class FranchiseFlowTest extends TestCase
         $admin = $this->makeUser('superadmin');
         $president = $this->makePresidentOperator();
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $president), [
+        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $president), [
             'franchise_no' => 'FR-PRES-1',
             'issued_at' => '2026-01-01',
             'valid_until' => '2027-01-01',
@@ -601,7 +601,7 @@ class FranchiseFlowTest extends TestCase
         $officer = $this->makeUser('tfrb_officer');
         $president = $this->makePresidentOperator();
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $president), [
+        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $president), [
             'franchise_no' => 'FR-PRES-2',
             'issued_at' => now()->subYear()->toDateString(),
             'valid_until' => now()->subDay()->toDateString(),
@@ -636,7 +636,7 @@ class FranchiseFlowTest extends TestCase
         $officer = $this->makeUser('tfrb_officer');
         $president = $this->makePresidentOperator();
 
-        $this->actingAs($admin)->post(route('superadmin.operators.franchise.issue', $president), [
+        $this->actingAs($admin)->post(route('tfrb-officer.operators.franchise.issue', $president), [
             'franchise_no' => 'FR-PRES-4',
             'valid_until' => now()->addYear()->toDateString(),
         ])->assertRedirect();

@@ -179,6 +179,8 @@ Route::middleware(['auth', 'role:tfrb_officer'])->prefix('tfrb-officer')->name('
     Route::patch('/operators/{operator}/suspend/end', [TfrbOfficerController::class, 'endOperatorSuspension'])->name('operators.suspend.end');
     Route::post('/operators/{operator}/assign-president', [TfrbOfficerController::class, 'assignPresident'])->name('operators.assignPresident');
     Route::post('/operators/{operator}/reset-password', [TfrbOfficerController::class, 'resetPassword'])->name('operators.resetPassword');
+    Route::post('/operators/{operator}/franchise', [TfrbOfficerController::class, 'issueFranchise'])->name('operators.franchise.issue');
+    Route::put('/operators/{operator}/franchise', [TfrbOfficerController::class, 'updateFranchise'])->name('operators.franchise.update');
     Route::post('/operators/{operator}/franchise/renew', [TfrbOfficerController::class, 'renewFranchise'])->name('operators.franchise.renew');
     Route::get('/operators/export', [TfrbOfficerController::class, 'exportOperators'])->name('operators.export');
     Route::get('/reports/export', [TfrbOfficerController::class, 'exportReports'])->name('reports.export');
@@ -243,8 +245,7 @@ Route::middleware(['auth', 'role:superadmin'])->prefix('superadmin')->name('supe
     Route::patch('/operators/{operator}/suspend/end', [SuperadminController::class, 'endOperatorSuspension'])->name('operators.suspend.end');
     Route::post('/operators/{operator}/assign-president', [SuperadminController::class, 'assignPresident'])->name('operators.assignPresident');
     Route::post('/operators/{operator}/reset-password', [SuperadminController::class, 'resetPassword'])->name('operators.resetPassword');
-    Route::post('/operators/{operator}/franchise', [SuperadminController::class, 'issueFranchise'])->name('operators.franchise.issue');
-    Route::put('/operators/{operator}/franchise', [SuperadminController::class, 'updateFranchise'])->name('operators.franchise.update');
+    // Franchise management is handled by the TFRB Officer (see tfrb-officer group).
     Route::get('/operators/export', [SuperadminController::class, 'exportOperators'])->name('operators.export');
     Route::get('/reports/export', [SuperadminController::class, 'exportReports'])->name('reports.export');
     Route::get('/ratings/export', [SuperadminController::class, 'exportRatings'])->name('ratings.export');
