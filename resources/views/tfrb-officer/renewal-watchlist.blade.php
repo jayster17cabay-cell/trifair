@@ -18,17 +18,17 @@
                 ['num' => $summary['clearCount'], 'label' => 'Clear', 'icon' => 'bi-patch-check', 'chip' => 'bg-emerald-50 text-emerald-600'],
                 ['num' => $summary['forReviewCount'], 'label' => 'For review', 'icon' => 'bi-eye', 'chip' => 'bg-amber-50 text-amber-600'],
                 ['num' => $summary['holdCount'], 'label' => 'Hold', 'icon' => 'bi-exclamation-octagon', 'chip' => 'bg-red-50 text-red-600'],
-                ['num' => $summary['expiringSoonCount'], 'label' => 'Expiring soon', 'icon' => 'bi-hourglass-split', 'chip' => 'bg-slate-100 text-slate-600'],
-                ['num' => $summary['openViolations'], 'label' => 'Open violations', 'icon' => 'bi-flag', 'chip' => 'bg-red-50 text-red-600'],
+                ['num' => $summary['expiringSoonCount'], 'label' => 'Expiring', 'icon' => 'bi-hourglass-split', 'chip' => 'bg-slate-100 text-slate-600'],
+                ['num' => $summary['openViolations'], 'label' => 'Violations', 'icon' => 'bi-flag', 'chip' => 'bg-red-50 text-red-600'],
             ];
         @endphp
         @foreach ($statItems as $stat)
-            <div class="min-w-0 rounded-lg bg-slate-50 px-2.5 py-2">
-                <div class="flex items-center justify-between gap-1.5">
-                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {{ $stat['chip'] }}"><i class="bi {{ $stat['icon'] }}"></i></span>
-                    <span class="text-[15px] font-extrabold leading-none text-slate-800">{{ $stat['num'] }}</span>
+            <div class="flex min-w-0 items-center gap-1.5 rounded-lg bg-slate-50 px-2 py-1.5">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {{ $stat['chip'] }}"><i class="bi {{ $stat['icon'] }}"></i></span>
+                <div class="min-w-0">
+                    <div class="text-[15px] font-extrabold leading-none text-slate-800">{{ $stat['num'] }}</div>
+                    <div class="mt-0.5 truncate text-[10px] font-semibold text-slate-500">{{ $stat['label'] }}</div>
                 </div>
-                <div class="mt-1 truncate text-[10px] font-semibold text-slate-500">{{ $stat['label'] }}</div>
             </div>
         @endforeach
     </div>
@@ -68,16 +68,16 @@
 </div>
 
 @forelse ($rows as $row)
-    <div class="tw-card mb-2.5 p-3.5 sm:p-4" data-renewal-row>
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="flex min-w-0 items-start gap-3">
+    <div class="tw-card mb-2 p-3 sm:p-3.5" data-renewal-row>
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="flex min-w-0 items-start gap-2.5">
                 <div class="tw-avatar tw-avatar-sm bg-navy-700">{{ strtoupper(substr($row['name'], 0, 1)) }}</div>
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="truncate text-sm font-bold text-slate-900">{{ $row['name'] }}</span>
                         <span class="tw-badge {{ $row['riskClass'] }}">{{ $row['riskLabel'] }}</span>
                     </div>
-                    <div class="mt-0.5 text-xs text-slate-500">
+                    <div class="mt-0.5 text-[11px] text-slate-500">
                         {{ $row['todaName'] }} · Body #{{ $row['bodyNumber'] ?: '—' }} · {{ $row['plateNumber'] ?: 'No plate' }}
                     </div>
                 </div>
@@ -89,29 +89,27 @@
             </div>
         </div>
 
-        <div class="mt-2.5 grid gap-2.5 text-xs sm:grid-cols-3">
-            <div class="rounded-lg bg-slate-50 p-3">
+        <div class="mt-2 grid gap-2 text-[11px] sm:grid-cols-3">
+            <div class="rounded-lg bg-slate-50 p-2">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Franchise</div>
-                <div class="mt-1 font-bold text-slate-800">{{ $row['franchiseNumber'] ?: 'No term on file' }}</div>
+                <div class="mt-0.5 font-bold text-slate-800">{{ $row['franchiseNumber'] ?: 'No term on file' }}</div>
                 <div class="mt-0.5 {{ $row['expiringSoon'] ? 'text-amber-600' : 'text-slate-500' }}">{{ $row['franchiseLabel'] }} · {{ $row['expiryLabel'] }}</div>
             </div>
-            <div class="rounded-lg bg-slate-50 p-3">
+            <div class="rounded-lg bg-slate-50 p-2">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Complaints</div>
-                <div class="mt-1 font-bold text-slate-800">{{ $row['unresolvedComplaints'] }} unresolved</div>
+                <div class="mt-0.5 font-bold text-slate-800">{{ $row['unresolvedComplaints'] }} unresolved</div>
                 <div class="mt-0.5 text-slate-500">{{ $row['unreviewedComplaints'] }} awaiting review</div>
             </div>
-            <div class="rounded-lg bg-slate-50 p-3">
+            <div class="rounded-lg bg-slate-50 p-2">
                 <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Violations & status</div>
-                <div class="mt-1 font-bold text-slate-800">{{ $row['openViolations'] }} open report(s)</div>
+                <div class="mt-0.5 font-bold text-slate-800">{{ $row['openViolations'] }} open report(s)</div>
                 <div class="mt-0.5 text-slate-500">{{ $row['suspended'] ? 'Suspended' : ucfirst($row['operatorStatus']) }}</div>
             </div>
         </div>
 
-        <div class="mt-2.5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2.5">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Basis</span>
-            @foreach ($row['reasons'] as $reason)
-                <span class="tw-badge tw-badge-gray">{{ $reason }}</span>
-            @endforeach
+        <div class="mt-1.5 truncate text-[10px] text-slate-500" title="{{ implode('; ', $row['reasons']) }}">
+            <span class="font-bold uppercase tracking-wide text-slate-400">Basis:</span>
+            {{ implode(' · ', $row['reasons']) }}
         </div>
     </div>
 @empty
