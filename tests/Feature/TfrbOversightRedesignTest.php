@@ -122,10 +122,14 @@ class TfrbOversightRedesignTest extends TestCase
         $response = $this->actingAs($officer)->get('/tfrb-officer/dashboard')->assertOk();
         $html = $response->getContent();
 
-        foreach (['Compliance Overview', 'Open Renewal Watchlist', 'Renewal Readiness', 'Priority Review',
+        foreach (['Compliance Overview', 'Open Renewal Watchlist',
             'Review Queue', 'Operator Records', 'Insights', 'System', 'Unreviewed Complaints',
             'Open Violations', 'For review', 'Hold', 'Recent review activity'] as $needle) {
             $this->assertStringContainsString($needle, $html, 'Missing dashboard content: ' . $needle);
+        }
+
+        foreach (['Renewal Readiness', 'Priority Review'] as $needle) {
+            $this->assertStringNotContainsString($needle, $html, 'Removed dashboard section returned: ' . $needle);
         }
 
         foreach (['Main Menu', 'Management', 'Pending Approvals', 'Activity Logs'] as $needle) {
