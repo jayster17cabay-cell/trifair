@@ -14,45 +14,19 @@
 <div class="grid gap-4 xl:grid-cols-12 xl:items-start">
     <div class="space-y-4 xl:col-span-8">
         <section>
-            <div class="mb-2 flex flex-wrap items-end justify-between gap-2">
-                <div>
-                    <h2 class="tw-section-title">Compliance Overview</h2>
-                    <p class="text-xs text-slate-500">As of {{ now()->format('F j, Y') }} · read-only oversight view</p>
-                </div>
-                <a href="{{ route('tfrb-officer.renewal-watchlist') }}" class="tw-btn tw-btn-sm tw-btn-ghost">
-                    View watchlist <i class="bi bi-arrow-right"></i>
-                </a>
-            </div>
-
-            <div class="space-y-2.5">
-                <div>
-                    <p class="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Review load</p>
-                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Review load metrics">
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.complaints', ['source' => 'all', 'filter' => 'all']), 'icon' => 'bi-exclamation-triangle', 'value' => $reviewCounts['unreviewedComplaints'] ?? 0, 'label' => 'Unreviewed Complaints', 'live' => 'unreviewedComplaints']])
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.violations', ['filter' => 'all']), 'icon' => 'bi-flag', 'value' => $reviewCounts['openViolations'] ?? 0, 'label' => 'Open Violations', 'live' => 'openViolations']])
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.ratings'), 'icon' => 'bi-star-half', 'value' => $reviewCounts['unreviewedRatings'] ?? 0, 'label' => 'Unreviewed Ratings', 'live' => 'unreviewedRatings']])
-                    </div>
-                </div>
-
-                <div>
-                    <p class="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Compliance health</p>
-                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Compliance health metrics">
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'clear']), 'icon' => 'bi-patch-check', 'value' => $readinessSummary['clearCount'], 'label' => 'Clear', 'live' => 'clearCount']])
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'for-review']), 'icon' => 'bi-eye', 'value' => $readinessSummary['forReviewCount'], 'label' => 'For review', 'live' => 'forReviewCount']])
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'hold']), 'icon' => 'bi-exclamation-octagon', 'value' => $readinessSummary['holdCount'], 'label' => 'Hold', 'live' => 'holdCount']])
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'for-review']), 'icon' => 'bi-hourglass-split', 'value' => $readinessSummary['expiringSoonCount'], 'label' => 'Expiring Soon', 'live' => 'expiringSoonCount']])
-                    </div>
-                </div>
-
-                <div>
-                    <p class="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Service quality</p>
-                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Service quality metrics">
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.operators'), 'icon' => 'bi-people', 'value' => $totalOperators, 'label' => 'Operators', 'live' => 'totalOperators']])
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.complaints', ['filter' => 'all', 'source' => 'all']), 'icon' => 'bi-chat-square-text', 'value' => $totalComplaints, 'label' => 'Complaints', 'live' => 'totalComplaints']])
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.ratings'), 'icon' => 'bi-star', 'value' => number_format($averageRating ?? 0, 1), 'label' => 'Avg Rating', 'live' => 'averageRating']])
-                        @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.todas'), 'icon' => 'bi-diagram-3', 'value' => $totalTodas, 'label' => 'TODA', 'live' => 'totalTodas']])
-                    </div>
-                </div>
+            <h2 class="tw-section-title">Compliance Overview</h2>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" aria-label="TFRB compliance overview metrics">
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.complaints', ['source' => 'all', 'filter' => 'all']), 'icon' => 'bi-exclamation-triangle', 'value' => $reviewCounts['unreviewedComplaints'] ?? 0, 'label' => 'Unreviewed Complaints', 'live' => 'unreviewedComplaints']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.violations', ['filter' => 'all']), 'icon' => 'bi-flag', 'value' => $reviewCounts['openViolations'] ?? 0, 'label' => 'Open Violations', 'live' => 'openViolations']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.ratings'), 'icon' => 'bi-star-half', 'value' => $reviewCounts['unreviewedRatings'] ?? 0, 'label' => 'Unreviewed Ratings', 'live' => 'unreviewedRatings']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'clear']), 'icon' => 'bi-patch-check', 'value' => $readinessSummary['clearCount'], 'label' => 'Clear', 'live' => 'clearCount']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'for-review']), 'icon' => 'bi-eye', 'value' => $readinessSummary['forReviewCount'], 'label' => 'For review', 'live' => 'forReviewCount']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'hold']), 'icon' => 'bi-exclamation-octagon', 'value' => $readinessSummary['holdCount'], 'label' => 'Hold', 'live' => 'holdCount']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.renewal-watchlist', ['risk' => 'for-review']), 'icon' => 'bi-hourglass-split', 'value' => $readinessSummary['expiringSoonCount'], 'label' => 'Expiring Soon', 'live' => 'expiringSoonCount']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.operators'), 'icon' => 'bi-people', 'value' => $totalOperators, 'label' => 'Operators', 'live' => 'totalOperators']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.complaints', ['filter' => 'all', 'source' => 'all']), 'icon' => 'bi-chat-square-text', 'value' => $totalComplaints, 'label' => 'Complaints', 'live' => 'totalComplaints']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.ratings'), 'icon' => 'bi-star', 'value' => number_format($averageRating ?? 0, 1), 'label' => 'Avg Rating', 'live' => 'averageRating']])
+                @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.todas'), 'icon' => 'bi-diagram-3', 'value' => $totalTodas, 'label' => 'TODA', 'live' => 'totalTodas']])
             </div>
         </section>
 
