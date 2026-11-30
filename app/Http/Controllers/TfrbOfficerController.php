@@ -53,8 +53,8 @@ class TfrbOfficerController extends Controller
     }
 
     /**
-     * Read-only oversight board for franchise renewal readiness. No renewal
-     * action is available here — the board only assembles review evidence.
+     * Renewal readiness board: reviews franchise, complaint, and violation
+     * evidence and hosts the TFRB franchise issue/edit action for each row.
      */
     public function renewalWatchlist(Request $request)
     {

@@ -6,7 +6,7 @@
 <div class="tw-page-head">
     <div>
         <h1 class="tw-page-title"><i class="bi bi-calendar2-week mr-2 text-gold"></i>Renewal Watchlist</h1>
-        <p class="tw-page-sub">Read-only readiness review based on franchise status, complaints, and violation reports</p>
+        <p class="tw-page-sub">Review renewal readiness and update franchise terms from one queue</p>
     </div>
 </div>
 
@@ -83,6 +83,26 @@
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">
+                @if ($row['canIssueFranchise'])
+                    @php
+                        $franchiseData = [
+                            'name' => $row['name'],
+                            'hasTerm' => $row['hasTerm'],
+                            'franchiseNo' => $row['franchiseNumber'],
+                            'franchiseIssuedRaw' => $row['franchiseIssuedRaw'],
+                            'franchiseValidUntilRaw' => $row['franchiseValidUntilRaw'],
+                            'issueUrl' => $row['issueUrl'],
+                            'updateUrl' => $row['updateUrl'],
+                        ];
+                    @endphp
+                    <button type="button" class="tw-btn tw-btn-sm tw-btn-outline-gold"
+                            title="{{ $row['hasTerm'] ? 'Edit franchise' : 'Issue franchise' }}"
+                            aria-label="{{ $row['hasTerm'] ? 'Edit franchise for ' : 'Issue franchise for ' }}{{ $row['name'] }}"
+                            data-franchise-open='@json($franchiseData)'
+                            data-franchise-mode="{{ $row['hasTerm'] ? 'edit' : 'issue' }}">
+                        <i class="bi {{ $row['hasTerm'] ? 'bi-pencil-square' : 'bi-patch-check' }}"></i>
+                    </button>
+                @endif
                 <a href="{{ $row['reviewUrl'] }}" class="tw-btn tw-btn-sm tw-btn-ghost">Review</a>
                 <a href="{{ $row['recordUrl'] }}" class="tw-btn tw-btn-sm tw-btn-ghost">View record</a>
                 <a href="{{ $row['packetUrl'] }}" class="tw-btn tw-btn-sm tw-btn-navy">View packet</a>
@@ -119,4 +139,5 @@
         <a href="{{ route('tfrb-officer.renewal-watchlist') }}" class="tw-btn tw-btn-sm tw-btn-ghost mt-3">Clear filters</a>
     </div>
 @endforelse
+@include('partials.admin.operator-franchise-modal')
 @endsection

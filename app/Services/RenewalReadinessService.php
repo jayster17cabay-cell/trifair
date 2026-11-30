@@ -396,6 +396,12 @@ class RenewalReadinessService
             ]),
             'recordUrl' => route('tfrb-officer.operators.edit', $operator),
             'packetUrl' => route('tfrb-officer.operators.decision-packet', $operator),
+            'hasTerm' => (bool) $term,
+            'canIssueFranchise' => in_array($operator->status, ['active', 'inactive'], true),
+            'issueUrl' => route('tfrb-officer.operators.franchise.issue', $operator),
+            'updateUrl' => route('tfrb-officer.operators.franchise.update', $operator),
+            'franchiseIssuedRaw' => ($term && $term->issued_at) ? $term->issued_at->toDateString() : null,
+            'franchiseValidUntilRaw' => ($term && $term->valid_until) ? $term->valid_until->toDateString() : null,
         ];
     }
 

@@ -136,6 +136,9 @@ class TfrbOversightRedesignTest extends TestCase
             $this->assertStringNotContainsString($needle, $html, 'Removed sidebar label returned: ' . $needle);
         }
 
+        $operators = $this->actingAs($officer)->get('/tfrb-officer/operators')->assertOk();
+        $operators->assertDontSee('data-franchise-open', false);
+
         $this->assertStringContainsString('data-live="unreviewedComplaints"', $html);
         $this->assertStringContainsString('data-live="openViolations"', $html);
 
@@ -188,6 +191,7 @@ class TfrbOversightRedesignTest extends TestCase
         $all = $this->actingAs($officer)->get('/tfrb-officer/renewal-watchlist')->assertOk();
         $all->assertSee('Clear Operator')->assertSee('Expiring Operator')->assertSee('Hold Operator');
         $all->assertSee('Clear', false)->assertSee('For review', false)->assertSee('Hold', false);
+        $all->assertSee('data-franchise-open', false)->assertSee('operatorFranchiseModal', false);
 
         $this->actingAs($officer)->get('/tfrb-officer/renewal-watchlist?risk=hold')
             ->assertOk()

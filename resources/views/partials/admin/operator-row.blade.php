@@ -55,7 +55,6 @@
     $franchiseNo = $currentTerm->franchise_no ?? null;
     $franchiseStatus = $operator->franchiseStatus();
     $franchiseExpiringSoon = $operator->isFranchiseExpiringSoon();
-    $canIssueFranchise = !$operator->isArchived() && in_array($operator->status, ['active', 'inactive'], true);
 
     // Live (non-lapsed) TODA suspension, if the president has issued one.
     $suspension = $operator->currentSuspension;
@@ -97,11 +96,6 @@
         'franchiseValidUntilRaw' => ($currentTerm && $currentTerm->valid_until) ? $currentTerm->valid_until->toDateString() : null,
         'franchiseStatus' => $franchiseStatus,
         'franchiseExpiringSoon' => $franchiseExpiringSoon,
-        'hasTerm' => (bool) $currentTerm,
-        'canIssueFranchise' => $canIssueFranchise,
-        'issueUrl' => $routePrefix === 'tfrb-officer' ? route($routePrefix . '.operators.franchise.issue', $operator) : null,
-        'updateUrl' => $routePrefix === 'tfrb-officer' ? route($routePrefix . '.operators.franchise.update', $operator) : null,
-        'renewUrl' => null,
     ];
 @endphp
 
@@ -179,16 +173,7 @@
                 <i class="bi bi-eye"></i>
             </button>
 
-            {{-- Franchise: TFRB officer issues/edits/renews; superadmin has no franchise management --}}
-            @if ($routePrefix === 'tfrb-officer' && $canIssueFranchise)
-                <button type="button" class="tw-btn tw-btn-sm tw-btn-outline-gold"
-                        title="{{ $currentTerm ? 'Edit franchise' : 'Issue franchise' }}"
-                        aria-label="{{ $currentTerm ? 'Edit franchise for ' : 'Issue franchise for ' }}{{ $operatorName }}"
-                        data-franchise-open='@json($viewData)'
-                        data-franchise-mode="{{ $currentTerm ? 'edit' : 'issue' }}">
-                    <i class="bi {{ $currentTerm ? 'bi-pencil-square' : 'bi-patch-check' }}"></i>
-                </button>
-            @endif
+            {{-- Franchise issue/edit is handled from the renewal watchlist. --}}
 
             {{-- More actions --}}
             <div class="relative inline-block text-left">
