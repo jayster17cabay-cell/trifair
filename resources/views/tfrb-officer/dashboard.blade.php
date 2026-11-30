@@ -27,7 +27,7 @@
             <div class="space-y-2.5">
                 <div>
                     <p class="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-400">Review load</p>
-                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Review load metrics">
+                    <div class="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Review load metrics">
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.complaints', ['source' => 'all', 'filter' => 'all']), 'icon' => 'bi-exclamation-triangle', 'value' => $reviewCounts['unreviewedComplaints'] ?? 0, 'label' => 'Unreviewed Complaints', 'live' => 'unreviewedComplaints']])
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.violations', ['filter' => 'all']), 'icon' => 'bi-flag', 'value' => $reviewCounts['openViolations'] ?? 0, 'label' => 'Open Violations', 'live' => 'openViolations']])
                         @include('partials.dashboard-kpi', ['kpi' => ['href' => route('tfrb-officer.ratings'), 'icon' => 'bi-star-half', 'value' => $reviewCounts['unreviewedRatings'] ?? 0, 'label' => 'Unreviewed Ratings', 'live' => 'unreviewedRatings']])
