@@ -124,11 +124,11 @@ class TfrbOversightRedesignTest extends TestCase
 
         foreach (['Compliance Overview', 'Open Renewal Watchlist',
             'Review Queue', 'Operator Records', 'Insights', 'System', 'Unreviewed Complaints',
-            'Open Violations', 'For review', 'Hold', 'Recent review activity'] as $needle) {
+            'Open Violations', 'For review', 'Hold'] as $needle) {
             $this->assertStringContainsString($needle, $html, 'Missing dashboard content: ' . $needle);
         }
 
-        foreach (['Renewal Readiness', 'Priority Review'] as $needle) {
+        foreach (['Renewal Readiness', 'Priority Review', 'Quick filters', 'Recent review activity'] as $needle) {
             $this->assertStringNotContainsString($needle, $html, 'Removed dashboard section returned: ' . $needle);
         }
 

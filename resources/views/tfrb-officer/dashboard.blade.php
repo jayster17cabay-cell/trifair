@@ -39,47 +39,9 @@
         </section>
     </div>
 
-    <div class="space-y-3 xl:col-span-4">
+    <div class="xl:col-span-4">
         <section>
             @include('partials.dashboard-todas', ['membersUrl' => url('/tfrb-officer/toda'), 'addMemberUrl' => route('tfrb-officer.operators.create')])
-        </section>
-
-        <section class="tw-card p-3">
-            <h2 class="tw-card-title text-xs">Quick filters</h2>
-            <div class="mt-2 grid gap-1.5">
-                <a href="{{ route('tfrb-officer.complaints') }}" class="flex items-center justify-between rounded-lg border border-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    <span><i class="bi bi-exclamation-triangle mr-2 text-amber-500"></i>Open complaints</span>
-                    <i class="bi bi-arrow-right text-slate-400"></i>
-                </a>
-                <a href="{{ route('tfrb-officer.violations') }}" class="flex items-center justify-between rounded-lg border border-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    <span><i class="bi bi-flag mr-2 text-red-500"></i>Violation reports</span>
-                    <i class="bi bi-arrow-right text-slate-400"></i>
-                </a>
-                <a href="{{ route('tfrb-officer.renewal-watchlist', ['risk' => 'for-review']) }}" class="flex items-center justify-between rounded-lg border border-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    <span><i class="bi bi-hourglass-split mr-2 text-gold"></i>Expiring soon</span>
-                    <i class="bi bi-arrow-right text-slate-400"></i>
-                </a>
-                <a href="{{ route('tfrb-officer.renewal-watchlist', ['risk' => 'hold']) }}" class="flex items-center justify-between rounded-lg border border-slate-100 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">
-                    <span><i class="bi bi-exclamation-octagon mr-2 text-red-500"></i>Hold cases</span>
-                    <i class="bi bi-arrow-right text-slate-400"></i>
-                </a>
-            </div>
-        </section>
-
-        <section class="tw-card p-3">
-            <h2 class="tw-card-title text-xs">Recent review activity</h2>
-            <div class="mt-2 divide-y divide-slate-100">
-                @forelse ($recentReviewActivity as $log)
-                    <div class="py-1.5">
-                        <div class="text-[11px] font-semibold text-slate-700">{{ $log->description ?: ucfirst(str_replace('_', ' ', $log->action)) }}</div>
-                        <div class="mt-0.5 text-[10px] text-slate-400">
-                            {{ $log->user->name ?? 'System' }} · {{ $log->created_at?->diffForHumans() }}
-                        </div>
-                    </div>
-                @empty
-                    <div class="py-2 text-[11px] text-slate-500">No reviews recorded yet.</div>
-                @endforelse
-            </div>
         </section>
     </div>
 </div>
