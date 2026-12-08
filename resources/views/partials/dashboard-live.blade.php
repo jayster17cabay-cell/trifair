@@ -55,14 +55,10 @@
     function updateComplaintChart(stats) {
         if (!stats) return;
         window.__lastComplaintStats = stats;
-        // Zero-count categories are hidden (data-level filter so hidden rows
-        // leave no empty scroll space).
-        // Keep the in-card chart compact: only the top 5 categories are shown
-        // here; the full breakdown (all categories) lives in the modal.
-        var visible = (window.showAllComplaintTypes === true
-            ? stats
-            : stats.filter(function (s) { return s.total > 0; }))
-            .slice(0, 5);
+        // Every category is shown, including zero counts, so the card keeps its
+        // full list instead of collapsing to an empty state when there is no
+        // complaint data yet. The server sends the padded COMPLAINT_TYPES list.
+        var visible = stats;
         var body = document.getElementById('complaintChartBody');
         if (body) {
             var max = 0;
@@ -71,7 +67,7 @@
             for (var i = 0; i < visible.length; i++) {
                 var s = visible[i];
                 var pct = max > 0 ? Math.round((s.total / max) * 100) : 0;
-                html += '<div>' +
+                html += '<div class="' + (s.total === 0 ? 'opacity-50' : '') + '">' +
                     '<div class="mb-0.5 flex items-center justify-between gap-2 text-[10px]">' +
                     '<span class="truncate font-semibold text-slate-600">' + escHtml(s.complaint_type) + '</span>' +
                     '<span class="shrink-0 font-bold text-slate-900">' + s.total + '</span></div>' +

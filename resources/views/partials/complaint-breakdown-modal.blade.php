@@ -1,4 +1,3 @@
-@if ($totalComplaints > 0)
 <script>
 function showComplaintModal() {
     var el = document.getElementById('complaintModal');
@@ -13,7 +12,10 @@ document.addEventListener('keydown', function(e) {
 });
 </script>
 
-@php $compact = $compact ?? false; @endphp
+@php
+    $compact = $compact ?? false;
+    $complaintTotal = $complaintStats->sum('total');
+@endphp
 <div id="complaintModal" class="tw-modal-backdrop hidden" onclick="if(event.target===this)closeComplaintModal()">
     <div class="tw-modal" role="dialog" aria-modal="true" aria-labelledby="complaintModalTitle">
         <div class="tw-modal-head {{ $compact ? 'py-2' : 'py-3' }}">
@@ -23,10 +25,12 @@ document.addEventListener('keydown', function(e) {
             </button>
         </div>
         <div class="tw-modal-body" id="complaintModalBody">
-            @php $complaintTotal = $complaintStats->sum('total'); @endphp
-            @foreach ($complaintStats->where('total', '>', 0) as $c)
-                @php $pct = $complaintTotal > 0 ? round(($c->total / $complaintTotal) * 100) : 0; @endphp
-                <div class="{{ $compact ? 'mb-1.5' : 'mb-3' }}">
+            @forelse ($complaintStats as $c)
+                @php
+                    $pct = $complaintTotal > 0 ? round(($c->total / $complaintTotal) * 100) : 0;
+                    $isZero = (int) $c->total === 0;
+                @endphp
+                <div class="{{ $compact ? 'mb-1.5' : 'mb-3' }} {{ $isZero ? 'opacity-50' : '' }}">
                     <div class="mb-0.5 flex items-center justify-between {{ $compact ? 'text-xs' : 'text-sm' }} text-slate-700">
                         <span class="truncate font-semibold">{{ $c->complaint_type }}</span>
                         <strong class="shrink-0">{{ $c->total }}</strong>
@@ -35,8 +39,9 @@ document.addEventListener('keydown', function(e) {
                         <div class="h-full rounded-full bg-blue-600" style="width: {{ $pct }}%;"></div>
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <p class="py-4 text-center text-sm text-slate-500">No complaint categories available.</p>
+            @endforelse
         </div>
     </div>
 </div>
-@endif
