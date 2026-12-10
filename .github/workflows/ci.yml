@@ -33,7 +33,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install npm dependencies
@@ -42,6 +42,10 @@ jobs:
       - name: Build Tailwind CSS
         run: npm run css
 
+      - name: Verify compiled CSS matches source build
+        run: |
+          # Ignore CR-at-EOL so this check behaves the same on Windows and Linux.
+          git diff --ignore-cr-at-eol --exit-code -- public/css/tailwind.css
 
       - name: Prepare environment
         run: |
