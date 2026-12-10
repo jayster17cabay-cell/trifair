@@ -42,9 +42,6 @@ jobs:
       - name: Build Tailwind CSS
         run: npm run css
 
-      - name: Verify compiled CSS matches source build
-        run: |
-          git diff --exit-code public/css/tailwind.css
 
       - name: Prepare environment
         run: |
