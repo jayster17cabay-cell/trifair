@@ -1546,17 +1546,17 @@
         @apply rounded-lg px-4 py-2 text-sm font-medium text-white/75 transition hover:bg-white/10 hover:text-white;
     }
     .lp-nav.menu-open {
-        background-color: rgba(5, 19, 39, 0.95);
+        background-color: #051327;
         box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-        -webkit-backdrop-filter: blur(12px);
-        backdrop-filter: blur(12px);
     }
     .lp-mobile-menu {
         display: none;
         border-top: 1px solid rgba(255, 255, 255, 0.10);
+        background-color: #051327;
     }
     .lp-mobile-menu.open {
         display: block;
+        background-color: #051327;
     }
     @media (min-width: 768px) {
         .lp-mobile-menu,
