@@ -37,8 +37,8 @@
             <img src="{{ asset('images/logo.svg') }}" alt="TriFair" class="h-9 w-9 rounded-xl" style="background:#fff;padding:2px;">
             <span class="text-xl font-black text-white">Tri<span class="text-gold">Fair</span></span>
         </a>
-        <button id="mobileMenuClose" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-white/70 transition hover:bg-white/10 hover:text-white" aria-label="Close menu">
-            <i class="bi bi-x-lg text-xl"></i>
+        <button id="mobileMenuClose" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/10" aria-label="Close menu">
+            <i class="bi bi-x-lg text-xl text-white" aria-hidden="true" style="color:#ffffff;opacity:1;"></i>
         </button>
     </div>
     <nav class="flex flex-col gap-1">
@@ -64,8 +64,8 @@
                 <a href="#how" class="lp-link">How It Works</a>
                 <a href="#roles" class="lp-link">Who It's For</a>
         </div>
-        <button id="mobileMenuOpen" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/10 md:hidden" aria-label="Open menu">
-            <i class="bi bi-list text-2xl"></i>
+        <button id="mobileMenuOpen" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-navy-900 shadow-sm transition hover:bg-slate-100 md:hidden" aria-label="Open menu">
+            <i class="bi bi-list text-2xl text-navy-900" aria-hidden="true" style="color:#051327;opacity:1;"></i>
         </button>
     </div>
 </nav>
