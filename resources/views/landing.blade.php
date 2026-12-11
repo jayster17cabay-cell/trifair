@@ -30,26 +30,6 @@
 
 <span id="top" class="block h-0 w-0" aria-hidden="true"></span>
 
-{{-- MOBILE MENU --}}
-<div id="mobileMenu" class="lp-mobile-menu">
-    <div class="mb-5 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-2">
-            <img src="{{ asset('images/logo.svg') }}" alt="TriFair" class="h-9 w-9 rounded-xl" style="background:#fff;padding:2px;">
-            <span class="text-xl font-black text-white">Tri<span class="text-gold">Fair</span></span>
-        </a>
-        <button id="mobileMenuClose" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-white transition hover:bg-white/10" aria-label="Close menu">
-            <i class="bi bi-x-lg text-xl text-white" aria-hidden="true" style="color:#ffffff;opacity:1;"></i>
-        </button>
-    </div>
-    <nav class="flex flex-col gap-1">
-        <a href="#top" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/80 transition hover:bg-white/10 hover:text-white">Home</a>
-        <a href="#area" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/80 transition hover:bg-white/10 hover:text-white">Service Area</a>
-        <a href="#features" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/80 transition hover:bg-white/10 hover:text-white">Features</a>
-        <a href="#how" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/80 transition hover:bg-white/10 hover:text-white">How It Works</a>
-        <a href="#roles" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/80 transition hover:bg-white/10 hover:text-white">Who It's For</a>
-    </nav>
-</div>
-
 {{-- NAVBAR --}}
 <nav id="nav" class="lp-nav">
     <div class="mx-auto flex max-w-6xl items-center justify-between px-6 lg:px-8">
@@ -64,9 +44,18 @@
                 <a href="#how" class="lp-link">How It Works</a>
                 <a href="#roles" class="lp-link">Who It's For</a>
         </div>
-        <button id="mobileMenuOpen" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-navy-900 shadow-sm transition hover:bg-slate-100 md:hidden" aria-label="Open menu">
-            <i class="bi bi-list text-2xl text-navy-900" aria-hidden="true" style="color:#051327;opacity:1;"></i>
+        <button id="mobileMenuToggle" type="button" class="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-navy-900 shadow-sm transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-gold/70 focus:ring-offset-2 focus:ring-offset-navy-900 md:hidden" aria-label="Open menu" aria-expanded="false" aria-controls="mobileMenu">
+            <i id="mobileMenuIcon" class="bi bi-list text-2xl text-navy-900" aria-hidden="true" style="color:#051327;opacity:1;"></i>
         </button>
+    </div>
+    <div id="mobileMenu" class="lp-mobile-menu" aria-label="Mobile navigation">
+        <nav class="mx-auto flex max-w-6xl flex-col gap-1 px-6 pb-4 pt-2 lg:px-8">
+            <a href="#top" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-gold/70">Home</a>
+            <a href="#area" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-gold/70">Service Area</a>
+            <a href="#features" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-gold/70">Features</a>
+            <a href="#how" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-gold/70">How It Works</a>
+            <a href="#roles" class="mobile-link rounded-xl px-4 py-3 text-base font-semibold text-white/85 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-gold/70">Who It's For</a>
+        </nav>
     </div>
 </nav>
 
@@ -503,6 +492,8 @@
 <script>
     var nav = document.getElementById('nav');
     var mobileMenu = document.getElementById('mobileMenu');
+    var mobileMenuToggle = document.getElementById('mobileMenuToggle');
+    var mobileMenuIcon = document.getElementById('mobileMenuIcon');
 
     function setScrolled() {
         nav.classList.toggle('scrolled', window.scrollY > 40);
@@ -512,16 +503,39 @@
 
     function openMobileMenu() {
         mobileMenu.classList.add('open');
+        nav.classList.add('menu-open');
+        mobileMenuToggle.setAttribute('aria-expanded', 'true');
+        mobileMenuToggle.setAttribute('aria-label', 'Close menu');
+        mobileMenuIcon.className = 'bi bi-x-lg text-xl text-navy-900';
+        mobileMenuIcon.style.color = '#051327';
+        mobileMenuIcon.style.opacity = '1';
         document.body.style.overflow = 'hidden';
     }
     function closeMobileMenu() {
         mobileMenu.classList.remove('open');
+        nav.classList.remove('menu-open');
+        mobileMenuToggle.setAttribute('aria-expanded', 'false');
+        mobileMenuToggle.setAttribute('aria-label', 'Open menu');
+        mobileMenuIcon.className = 'bi bi-list text-2xl text-navy-900';
+        mobileMenuIcon.style.color = '#051327';
+        mobileMenuIcon.style.opacity = '1';
         document.body.style.overflow = '';
     }
-    document.getElementById('mobileMenuOpen').addEventListener('click', openMobileMenu);
-    document.getElementById('mobileMenuClose').addEventListener('click', closeMobileMenu);
+    mobileMenuToggle.addEventListener('click', function () {
+        if (mobileMenu.classList.contains('open')) {
+            closeMobileMenu();
+        } else {
+            openMobileMenu();
+        }
+    });
     document.querySelectorAll('.mobile-link').forEach(function (link) {
         link.addEventListener('click', closeMobileMenu);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && mobileMenu.classList.contains('open')) {
+            closeMobileMenu();
+            mobileMenuToggle.focus();
+        }
     });
 
     var observer = new IntersectionObserver(function (entries) {
