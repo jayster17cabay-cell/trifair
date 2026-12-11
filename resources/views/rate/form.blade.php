@@ -425,7 +425,7 @@
     var mapLastInteracted = 0;
     var locationCancelled = false;
 
-    var SOLANO_CENTER = (window.TripRouteMap && window.TripRouteMap.SOLANO_CENTER) || [16.5241, 121.2192];
+    var SOLANO_CENTER = (window.TripRouteMap && window.TripRouteMap.SOLANO_CENTER) || [16.5192, 121.1917];
     var serviceBounds = window.TripRouteMap && window.TripRouteMap.serviceBounds || null;
 
     var solanoPolygon = [
@@ -591,19 +591,22 @@
                 if (locationCancelled) { return; }
                 var latlng = L.latLng(p.coords.latitude, p.coords.longitude);
                 document.getElementById('locOverlay').classList.remove('show');
-                if (serviceBounds.contains(latlng)) {
-                    setStartMarker(latlng);
-                    var acc = Math.round(p.coords.accuracy);
-                    var inSolanoNow = inSolano(latlng);
-                    mapApi.setView(inSolanoNow ? latlng : L.latLng(SOLANO_CENTER), inSolanoNow ? 15 : 14);
+                // Always show the real GPS position. Centering on the town center
+                // while the marker sits elsewhere made the location look "wrong".
+                setStartMarker(latlng);
+                var acc = Math.round(p.coords.accuracy);
+                var inSolanoNow = inSolano(latlng);
+                var inService = !serviceBounds || serviceBounds.contains(latlng);
+                mapApi.setView(latlng, 15);
+                if (!inService) {
+                    updateLocStatus('Location detected outside the usual area (accuracy ~' + acc + 'm). You can still set your destination on the map.', 'ok');
+                } else {
                     updateLocStatus(inSolanoNow
                         ? 'Location detected! Accuracy: ~' + acc + 'm. Tracking movement.'
                         : 'Location detected outside Solano (nearby town). Tracking movement.', 'ok');
-                    reverseGeocode(latlng, 'rateMapStart');
-                    startTracking();
-                } else {
-                    setFallbackLocation();
                 }
+                reverseGeocode(latlng, 'rateMapStart');
+                startTracking();
             })
             .catch(function (err) {
                 if (locationCancelled) { return; }
@@ -611,7 +614,24 @@
                     updateLocStatus('Location access denied. Enable location in your browser and try again.', 'error');
                     document.getElementById('locOverlay').classList.add('show');
                 } else {
-                    setFallbackLocation();
+                    // Try once more with high accuracy before falling back to the
+                    // town center, which is not the passenger's real location.
+                    getPositionWithRetry(1, { timeout: 10000, enableHighAccuracy: true, maximumAge: 0 })
+                        .then(function (p) {
+                            if (locationCancelled) { return; }
+                            var latlng = L.latLng(p.coords.latitude, p.coords.longitude);
+                            document.getElementById('locOverlay').classList.remove('show');
+                            setStartMarker(latlng);
+                            var acc = Math.round(p.coords.accuracy);
+                            mapApi.setView(latlng, 15);
+                            updateLocStatus('Location detected! Accuracy: ~' + acc + 'm. Tracking movement.', 'ok');
+                            reverseGeocode(latlng, 'rateMapStart');
+                            startTracking();
+                        })
+                        .catch(function () {
+                            if (locationCancelled) { return; }
+                            setFallbackLocation();
+                        });
                 }
             });
     }

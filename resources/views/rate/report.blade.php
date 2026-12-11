@@ -284,7 +284,7 @@
 
     /* ---- Map init (same From → To trip map passengers use when rating) ---- */
 
-    var SOLANO_CENTER = (window.TripRouteMap && window.TripRouteMap.SOLANO_CENTER) || [16.5241, 121.2192];
+    var SOLANO_CENTER = (window.TripRouteMap && window.TripRouteMap.SOLANO_CENTER) || [16.5192, 121.1917];
     var serviceBounds = (window.TripRouteMap && window.TripRouteMap.serviceBounds) || null;
 
     var map = null;
@@ -295,6 +295,8 @@
     var lastFromGeocodeLatLng = null;
     var lastFromGeocodeTime = 0;
     var hasRoadRoute = false;
+    var trackingWatchId = null;
+    var lastFromAccuracy = Infinity;
 
     function mapNotAvailable() {
         var el = document.getElementById('reportMap');
@@ -503,26 +505,78 @@
             return;
         }
         updateLocStatus('Detecting your location...');
+        // Quick coarse fix first so the map responds fast, then watchPosition
+        // refines with GPS. This avoids leaving the marker stuck on the town
+        // center when the first fix is slow or slightly off.
         getPositionWithRetry(2, { timeout: 6000, enableHighAccuracy: false, maximumAge: 15000 })
             .then(function (p) {
                 var latlng = L.latLng(p.coords.latitude, p.coords.longitude);
-                if (serviceBounds && !serviceBounds.contains(latlng)) {
-                    updateLocStatus('Location detected outside Solano — tap the map to set destination.');
-                    return;
-                }
-                var acc = Math.round(p.coords.accuracy);
+                var acc = Math.round(p.coords.accuracy || 999);
+                // Always place the marker at the real detected location. Even if
+                // it's outside the usual Solano service box, showing the real
+                // position is less confusing than showing the town center.
                 setStartMarker(latlng);
                 mapApi.setView(latlng, 15);
-                updateLocStatus('Location detected! Accuracy: ~' + acc + 'm. Search your destination above.');
+                lastFromAccuracy = acc;
+                lastFromGeocodeLatLng = latlng;
+                lastFromGeocodeTime = Date.now();
+                if (serviceBounds && !serviceBounds.contains(latlng)) {
+                    updateLocStatus('Location detected outside the usual area (accuracy ~' + acc + 'm). You can still tap the map or search your destination.');
+                } else {
+                    updateLocStatus('Location detected! Accuracy: ~' + acc + 'm. Search your destination above.');
+                }
                 reverseGeocode(latlng, 'reportMapStart');
+                startTracking();
             })
             .catch(function (err) {
                 if (err && err.code === 1) {
                     updateLocStatus('Location access denied — enable location or tap the map to continue.');
                 } else {
-                    updateLocStatus('Couldn\'t detect location — search destination above.');
+                    // One more try with high accuracy before giving up to the
+                    // town-center fallback, which is often not the passenger's
+                    // real location.
+                    getPositionWithRetry(1, { timeout: 10000, enableHighAccuracy: true, maximumAge: 0 })
+                        .then(function (p) {
+                            var latlng = L.latLng(p.coords.latitude, p.coords.longitude);
+                            var acc = Math.round(p.coords.accuracy || 999);
+                            setStartMarker(latlng);
+                            mapApi.setView(latlng, 15);
+                            lastFromAccuracy = acc;
+                            lastFromGeocodeLatLng = latlng;
+                            lastFromGeocodeTime = Date.now();
+                            updateLocStatus('Location detected! Accuracy: ~' + acc + 'm. Search your destination above.');
+                            reverseGeocode(latlng, 'reportMapStart');
+                            startTracking();
+                        })
+                        .catch(function () {
+                            updateLocStatus('Couldn\'t detect your exact location — tap the map to set your starting point, or search your destination above.');
+                        });
                 }
             });
+    }
+
+    function startTracking() {
+        if (!navigator.geolocation || trackingWatchId !== null) return;
+        trackingWatchId = navigator.geolocation.watchPosition(function (p) {
+            var latlng = L.latLng(p.coords.latitude, p.coords.longitude);
+            var acc = p.coords.accuracy || 999;
+            var now = Date.now();
+            if (startMarker) {
+                startMarker.setLatLng(latlng);
+            } else {
+                setStartMarker(latlng);
+            }
+            var moved = lastFromGeocodeLatLng ? latlng.distanceTo(lastFromGeocodeLatLng) : Infinity;
+            // Accept a better fix, or any meaningful movement, so a coarse first
+            // fix gets replaced by the real GPS location.
+            if (lastFromAccuracy === Infinity || acc <= lastFromAccuracy + 20 || moved > 15 || (now - lastFromGeocodeTime > 8000 && moved > 5)) {
+                if (acc < lastFromAccuracy) lastFromAccuracy = acc;
+                lastFromGeocodeTime = now;
+                lastFromGeocodeLatLng = latlng;
+                reverseGeocode(latlng, 'reportMapStart');
+                updateLocStatus('Location updated. Accuracy: ~' + Math.round(acc) + 'm.');
+            }
+        }, function () {}, { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 });
     }
 
     /* ---- Destination search (Nominatim via the app proxy) ---- */

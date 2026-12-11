@@ -26,7 +26,10 @@
     }
     var API = window.TripRouteMap;
 
-    var SOLANO_CENTER = [16.52, 121.19];
+    // Solano, Nueva Vizcaya poblacion (town center) — used only as a fallback
+    // when the device cannot provide a GPS fix. Keep this aligned with the
+    // rate/report form fallbacks so the map never jumps to an arbitrary point.
+    var SOLANO_CENTER = [16.5192, 121.1917];
     var SOLANO_SW = [16.45, 121.12];
     var SOLANO_NE = [16.59, 121.26];
     var SERVICE_RADIUS_DEG = 0.25;
