@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 use Tests\TestCase;
 
 /**
@@ -119,5 +121,59 @@ class QrSignInGateTest extends TestCase
             ->assertOk()
             ->assertSee("How's my ride?", false)
             ->assertDontSee('Sign in to rate your ride', false);
+    }
+
+    public function test_gate_shows_the_reason_when_google_sign_in_fails()
+    {
+        $operator = $this->makeOperator();
+        $url = '/rate/' . $operator->qr_code;
+
+        $provider = \Mockery::mock();
+        $provider->shouldReceive('user')->andThrow(new \Exception('google down'));
+        Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
+
+        // The callback flashes the failure, but the passenger lands on the
+        // gate again. The gate must render that reason instead of looking
+        // like nothing happened.
+        $this->withSession([
+            'google_connect_mode' => true,
+            'google_connect_intended' => $url,
+        ])->get('/auth/google/callback')->assertRedirect($url);
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('Unable to sign in with Google', false)
+            ->assertSee('Continue with Google', false);
+    }
+
+    public function test_callback_retries_without_session_state_when_the_state_is_stale()
+    {
+        $operator = $this->makeOperator();
+        $url = '/rate/' . $operator->qr_code;
+
+        $googleUser = new \Laravel\Socialite\Two\User();
+        $googleUser->id = 'google-retry-id';
+        $googleUser->name = 'Retry Passenger';
+        $googleUser->email = 'retry-passenger@example.com';
+        $googleUser->user = ['email_verified' => true];
+
+        $stateless = \Mockery::mock();
+        $stateless->shouldReceive('user')->once()->andReturn($googleUser);
+
+        $provider = \Mockery::mock();
+        $provider->shouldReceive('user')->once()->andThrow(new InvalidStateException());
+        $provider->shouldReceive('stateless')->once()->andReturn($stateless);
+        Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
+
+        // A stale/missing state must not dead-end the passenger: the code is
+        // still authentic, so the callback retries statelessly.
+        $this->withSession([
+            'google_connect_mode' => true,
+            'google_connect_intended' => $url,
+        ])->get('/auth/google/callback')->assertRedirect($url);
+
+        $user = User::where('email', 'retry-passenger@example.com')->first();
+        $this->assertNotNull($user, 'The passenger should be created after the stateless retry.');
+        $this->assertAuthenticatedAs($user);
     }
 }

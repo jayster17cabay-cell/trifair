@@ -170,6 +170,28 @@
             font-weight: 700;
             text-align: center;
         }
+        .gate-alert {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.55rem;
+            margin: 0 0 1rem;
+            padding: 0.8rem 0.9rem;
+            border-radius: 12px;
+            background: #fef2f2;
+            border: 1px solid rgba(185, 28, 28, 0.18);
+            color: #991b1b;
+            font-size: 0.79rem;
+            font-weight: 600;
+            line-height: 1.5;
+        }
+        .gate-alert > i { margin-top: 0.1rem; font-size: 0.95rem; }
+        .gate-alert p { margin: 0; }
+        .gate-alert p + p { margin-top: 0.35rem; }
+        .gate-alert-success {
+            background: #ecfdf5;
+            border-color: rgba(5, 150, 105, 0.18);
+            color: #065f46;
+        }
         .gate-privacy {
             display: flex;
             align-items: flex-start;
@@ -220,6 +242,27 @@
             @include('partials.rate.driver-info-pill', ['driverName' => $operator->user->name ?? 'Driver'])
             <p class="gate-driver-caption">You scanned this driver's QR code</p>
         </div>
+
+        @if (session('status'))
+            <div class="gate-alert gate-alert-success" role="status">
+                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                <p>{{ session('status') }}</p>
+            </div>
+        @endif
+
+        {{-- A failed Google round-trip comes back here with a flashed error.
+             Without this block the passenger silently landed on the same gate
+             and had no idea whether Google worked. --}}
+        @if ($errors->any())
+            <div class="gate-alert" role="alert">
+                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                <div>
+                    @foreach ($errors->all() as $error)
+                        <p>{{ $error }}</p>
+                    @endforeach
+                </div>
+            </div>
+        @endif
 
         <div class="gate-steps" aria-label="How it works">
             <div class="gate-step">

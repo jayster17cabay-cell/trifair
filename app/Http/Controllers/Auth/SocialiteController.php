@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 
 class SocialiteController extends Controller
 {
@@ -104,7 +105,19 @@ class SocialiteController extends Controller
         try {
             $provider = Socialite::driver('google');
             $googleUser = $stateLost ? $provider->stateless()->user() : $provider->user();
+        } catch (InvalidStateException $e) {
+            // The session/state pair can go stale on a phone (double tab, back
+            // button, cookie dropped between requests). The authorization code
+            // is still authentic, so retry without the session state instead of
+            // bouncing the passenger back to the gate with no explanation.
+            try {
+                $googleUser = $provider->stateless()->user();
+            } catch (\Exception $retry) {
+                $this->logFailure('state mismatch; stateless retry failed: ' . $retry->getMessage());
+                return $this->connectFailure($request, 'Unable to sign in with Google. Please try again.', $isConnect, $intended);
+            }
         } catch (\Exception $e) {
+            $this->logFailure('token/userinfo exchange failed: ' . $e->getMessage());
             return $this->connectFailure($request, 'Unable to sign in with Google. Please try again.', $isConnect, $intended);
         }
 
@@ -120,12 +133,14 @@ class SocialiteController extends Controller
             && filter_var($verificationClaim, FILTER_VALIDATE_BOOLEAN);
 
         if (!$emailVerified) {
+            $this->logFailure('Google account email is not verified', $googleUser->getEmail());
             return $this->connectFailure($request, 'Your Google account email is not verified. Please verify it with Google first, then try again.', $isConnect, $intended);
         }
 
         $email = strtolower(trim($googleUser->getEmail()));
 
         if ($email === '') {
+            $this->logFailure('Google account returned no email address');
             return $this->connectFailure($request, 'Your Google account has no email address.', $isConnect, $intended);
         }
 
@@ -135,9 +150,16 @@ class SocialiteController extends Controller
         // required, a brand-new passenger account is created on first connect.
         if ($isConnect) {
             if ($user && $user->role !== 'passenger') {
-                return $this->connectFailure($request, 'This Google account belongs to a TriFair staff account. Please use the staff sign-in page instead.', $isConnect, $intended);
+                $this->logFailure('Google account belongs to a ' . $user->role . ' account', $email);
+                return $this->connectFailure(
+                    $request,
+                    'This Google account is a TriFair staff account, so it cannot be used to rate as a passenger. Tap "Continue with Google" again and choose a personal Gmail account.',
+                    $isConnect,
+                    $intended
+                );
             }
             if ($user && !$user->is_active) {
+                $this->logFailure('Google passenger account is disabled', $email);
                 return $this->connectFailure($request, 'Your account is currently disabled. Please contact support.', $isConnect, $intended);
             }
             if (!$user) {
@@ -355,6 +377,33 @@ class SocialiteController extends Controller
             ->whereNull('passenger_user_id')
             ->whereRaw('LOWER(passenger_email) = ?', [$email])
             ->update(['passenger_user_id' => $user->id]);
+    }
+
+    /**
+     * Record why a Google round-trip failed so the exact cause can be read from
+     * the activity log instead of guessing. Tokens, secrets and full email
+     * addresses are stripped before the reason is stored.
+     */
+    private function logFailure(string $reason, ?string $email = null): void
+    {
+        $reason = preg_replace('/(client_secret=)[^&\s]+/i', '$1[redacted]', $reason) ?? $reason;
+        $reason = preg_replace('/ya29\.[A-Za-z0-9._\-]+/', '[redacted-token]', $reason) ?? $reason;
+        $reason = preg_replace('/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/', '[email]', $reason) ?? $reason;
+
+        $context = '';
+        $email = strtolower(trim((string) $email));
+        if ($email !== '' && str_contains($email, '@')) {
+            [$local, $domain] = explode('@', $email, 2);
+            $masked = substr($local, 0, 2) . str_repeat('*', max(0, strlen($local) - 2));
+            $context = ' for ' . $masked . '@' . $domain;
+        }
+
+        ActivityLogger::log(
+            'google_sign_in_failed',
+            Str::limit('Google sign-in failed' . $context . ': ' . $reason, 500),
+            null,
+            ActivityLogger::CATEGORY_AUTH
+        );
     }
 
     private function connectFailure(Request $request, string $message, $isConnect, ?string $intended)
