@@ -16,7 +16,6 @@
 
         #qrPrintArea {
             display: flex !important;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
             box-sizing: border-box;
@@ -25,45 +24,92 @@
             min-height: 80vh;
             margin: 0 !important;
             padding: 12mm !important;
-            border: 0 !important;
-            box-shadow: none !important;
             background: #fff !important;
             color: #000 !important;
-            text-align: center;
             page-break-inside: avoid;
         }
 
+        #qrPrintArea .qr-print-card {
+            box-sizing: border-box;
+            width: 100%;
+            max-width: 460px;
+            margin: 0 auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 24px;
+            background: #fff;
+            overflow: hidden;
+            box-shadow: 0 18px 45px rgba(15, 42, 74, 0.10);
+        }
+
+        #qrPrintArea .qr-print-header {
+            padding: 20px 24px;
+            background: linear-gradient(135deg, #123a6d, #0A2A5E);
+            color: #fff;
+            text-align: center;
+        }
+
         #qrPrintArea h1 {
-            margin: 0 0 4px;
-            font-size: 22px;
+            margin: 0;
+            color: #fff !important;
+            font-size: 24px;
             line-height: 1.25;
             font-weight: 800;
+            letter-spacing: -0.01em;
         }
 
         #qrPrintArea .qr-print-meta {
-            margin: 0 0 12px;
-            font-size: 13px;
-            color: #333 !important;
+            display: inline-block;
+            margin: 8px 0 0;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14);
+            color: #e5e7eb !important;
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+
+        #qrPrintArea .qr-print-meta:empty { display: none; }
+
+        #qrPrintArea .qr-print-frame {
+            box-sizing: border-box;
+            width: 320px;
+            max-width: calc(100% - 48px);
+            margin: 24px auto;
+            padding: 18px;
+            border: 1px solid #e2e8f0;
+            border-radius: 18px;
+            background: #fff;
+            text-align: center;
         }
 
         #qrPrintArea img {
-            width: 300px;
-            height: 300px;
-            max-width: 80vw;
-            max-height: 80vw;
-            margin: 12px auto;
+            width: 100%;
+            height: auto;
+            aspect-ratio: 1 / 1;
+            object-fit: contain;
+            margin: 0;
             display: block;
+            background: #fff;
         }
     }
 </style>
 
 <div id="qrPrintArea" class="qr-print-area" aria-hidden="true">
-    <h1>{{ $operator->user->name }}</h1>
-    @if ($operator->plate_number)
-        <p class="qr-print-meta">Plate number: {{ $operator->plate_number }}</p>
-    @endif
-    <img src="https://api.qrserver.com/v1/create-qr-code/?size=600x600&data={{ urlencode($url) }}"
-         alt="QR Code for {{ $operator->user->name }}">
+    <div class="qr-print-card">
+        <header class="qr-print-header">
+            <h1>{{ $operator->user->name }}</h1>
+            <p class="qr-print-meta">
+                @if ($operator->plate_number)
+                    Plate number: {{ $operator->plate_number }}
+                @endif
+            </p>
+        </header>
+        <div class="qr-print-frame">
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=600x600&data={{ urlencode($url) }}"
+                 alt="QR Code for {{ $operator->user->name }}">
+        </div>
+    </div>
 </div>
 
 <div class="tw-page-head">
@@ -138,18 +184,28 @@ function printQrCode() {
         '@page { size: auto; margin: 12mm; }',
         '* { box-sizing: border-box; }',
         'html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; }',
-        '.qr-print { width: 100%; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0; }',
-        '.qr-print h1 { font-size: 22px; line-height: 1.25; margin: 0 0 4px; font-weight: 800; }',
-        '.qr-print .qr-print-meta { font-size: 13px; color: #333; margin: 0 0 12px; }',
-        '.qr-print img { width: 300px; height: 300px; max-width: 80vw; max-height: 80vw; margin: 12px auto; display: block; }',
-        '@media print { .qr-print { min-height: auto; } html, body { min-height: auto; } }',
+        '.qr-print { width: 100%; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 0; }',
+        '.qr-print-card { width: 100%; max-width: 460px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 24px; background: #fff; overflow: hidden; box-shadow: 0 18px 45px rgba(15, 42, 74, 0.10); }',
+        '.qr-print-header { padding: 20px 24px; background: linear-gradient(135deg, #123a6d, #0A2A5E); color: #fff; text-align: center; }',
+        '.qr-print h1 { margin: 0; color: #fff; font-size: 24px; line-height: 1.25; font-weight: 800; letter-spacing: -0.01em; }',
+        '.qr-print-meta { display: inline-block; margin: 8px 0 0; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #e5e7eb; font-size: 12px; font-weight: 700; line-height: 1.4; }',
+        '.qr-print-meta:empty { display: none; }',
+        '.qr-print-frame { width: 320px; max-width: calc(100% - 48px); margin: 24px auto; padding: 18px; border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; text-align: center; }',
+        '.qr-print img { width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: contain; margin: 0; display: block; background: #fff; }',
+        '@media print { .qr-print { min-height: auto; } html, body { min-height: auto; } .qr-print-card { box-shadow: none; } }',
         '</style>',
         '</head>',
         '<body>',
         '<div class="qr-print">',
+        '<div class="qr-print-card">',
+        '<header class="qr-print-header">',
         '<h1 id="qrPrintTitle"></h1>',
         '<div id="qrPrintMeta" class="qr-print-meta"></div>',
+        '</header>',
+        '<div class="qr-print-frame">',
         '<img id="qrPrintImageOut" class="qr-print-image" alt="">',
+        '</div>',
+        '</div>',
         '</div>',
         '</body>',
         '</html>'
