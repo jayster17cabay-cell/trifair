@@ -3,8 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @php
+        $homepageUrl = rtrim(url('/'), '/') . '/';
+    @endphp
     <meta name="description" content="TriFair — the motorcycle operator rating system for Solano, Nueva Vizcaya. Scan, rate, and help build accountable, community-trusted rides.">
+    <link rel="canonical" href="{{ $homepageUrl }}">
     <title>TriFair — Motorcycle Operator Rating System</title>
+    <script type="application/ld+json">
+    {!! json_encode([
+        '@context' => 'https://schema.org',
+        '@type' => 'Organization',
+        'name' => 'TriFair',
+        'url' => $homepageUrl,
+        'description' => 'Motorcycle operator rating system for Solano, Nueva Vizcaya.',
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) !!}
+    </script>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
     <link rel="preconnect" href="https://fonts.googleapis.com">

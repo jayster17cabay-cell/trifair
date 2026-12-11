@@ -1,0 +1,16 @@
+# TriFair
+
+TriFair is a motorcycle operator rating system for Solano, Nueva Vizcaya.
+
+Passengers scan an operator's QR code, rate their ride, and can submit complaints with evidence. TriFair is run in partnership with local TODA associations and the Municipal Transport Regulation Board.
+
+## Public pages
+
+- Homepage: https://trifair-lgu-solano.com/
+- Privacy Policy: https://trifair-lgu-solano.com/privacy.html
+- Terms of Service: https://trifair-lgu-solano.com/terms.html
+
+## Indexing guidance
+
+- The pages above are the public pages intended for discovery.
+- Do not index or attempt to access authenticated areas, including account dashboards, operator records, complaint or proof attachments, admin screens, or operator-specific QR rating URLs.
