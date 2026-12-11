@@ -11,7 +11,7 @@
         #sidebarOverlay { display: none !important; }
         main > *:not(#qrPrintArea) { display: none !important; }
 
-        html, body { height: auto !important; min-height: 0 !important; background: #fff !important; }
+        html, body { height: auto !important; min-height: 0 !important; background: #eef4ff !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
         body * { color-scheme: light; }
 
         #qrPrintArea {
@@ -24,7 +24,7 @@
             min-height: 80vh;
             margin: 0 !important;
             padding: 12mm !important;
-            background: #fff !important;
+            background: #eef4ff !important;
             color: #000 !important;
             page-break-inside: avoid;
         }
@@ -73,10 +73,10 @@
 
         #qrPrintArea .qr-print-frame {
             box-sizing: border-box;
-            width: 320px;
+            width: 280px;
             max-width: calc(100% - 48px);
             margin: 24px auto;
-            padding: 18px;
+            padding: 14px;
             border: 1px solid #e2e8f0;
             border-radius: 18px;
             background: #fff;
@@ -98,7 +98,7 @@
 <div id="qrPrintArea" class="qr-print-area" aria-hidden="true">
     <div class="qr-print-card">
         <header class="qr-print-header">
-            <h1>{{ $operator->user->name }}</h1>
+            <h1>How's my driving</h1>
             <p class="qr-print-meta">
                 @if ($operator->plate_number)
                     Plate number: {{ $operator->plate_number }}
@@ -158,10 +158,8 @@ function printQrCode() {
     var qrImage = document.getElementById('qrPrintImage');
     if (!qrImage || !qrImage.src) { return; }
 
-    var nameEl = document.getElementById('qrPrintName');
     var plateEl = document.getElementById('qrPrintPlate');
 
-    var operatorName = nameEl ? (nameEl.textContent || '').trim() : '';
     var rawPlate = plateEl ? (plateEl.textContent || '').trim() : '';
     var plateNumber = (rawPlate && rawPlate !== '—' && rawPlate !== '-') ? rawPlate : '';
 
@@ -183,14 +181,14 @@ function printQrCode() {
         '<style>',
         '@page { size: auto; margin: 12mm; }',
         '* { box-sizing: border-box; }',
-        'html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: Arial, Helvetica, sans-serif; }',
+        'html, body { margin: 0; padding: 0; background: #eef4ff; color: #000; font-family: Arial, Helvetica, sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }',
         '.qr-print { width: 100%; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 0; }',
         '.qr-print-card { width: 100%; max-width: 460px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 24px; background: #fff; overflow: hidden; box-shadow: 0 18px 45px rgba(15, 42, 74, 0.10); }',
         '.qr-print-header { padding: 20px 24px; background: linear-gradient(135deg, #123a6d, #0A2A5E); color: #fff; text-align: center; }',
         '.qr-print h1 { margin: 0; color: #fff; font-size: 24px; line-height: 1.25; font-weight: 800; letter-spacing: -0.01em; }',
         '.qr-print-meta { display: inline-block; margin: 8px 0 0; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #e5e7eb; font-size: 12px; font-weight: 700; line-height: 1.4; }',
         '.qr-print-meta:empty { display: none; }',
-        '.qr-print-frame { width: 320px; max-width: calc(100% - 48px); margin: 24px auto; padding: 18px; border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; text-align: center; }',
+        '.qr-print-frame { width: 280px; max-width: calc(100% - 48px); margin: 24px auto; padding: 14px; border: 1px solid #e2e8f0; border-radius: 18px; background: #fff; text-align: center; }',
         '.qr-print img { width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: contain; margin: 0; display: block; background: #fff; }',
         '@media print { .qr-print { min-height: auto; } html, body { min-height: auto; } .qr-print-card { box-shadow: none; } }',
         '</style>',
@@ -212,13 +210,13 @@ function printQrCode() {
     ].join('\n'));
     doc.close();
 
-    doc.title = operatorName ? ('QR Code - ' + operatorName) : 'QR Code';
-    doc.getElementById('qrPrintTitle').textContent = operatorName || 'Operator QR Code';
+    doc.title = 'How\'s my driving';
+    doc.getElementById('qrPrintTitle').textContent = 'How\'s my driving';
     doc.getElementById('qrPrintMeta').textContent = plateNumber ? ('Plate number: ' + plateNumber) : '';
 
     var printQrImage = doc.getElementById('qrPrintImageOut');
     printQrImage.src = qrImage.src;
-    printQrImage.alt = operatorName ? ('QR Code for ' + operatorName) : 'QR Code';
+    printQrImage.alt = 'QR Code';
 
     function firePrint() {
         printWindow.focus();
