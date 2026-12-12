@@ -33,12 +33,21 @@ return [
 
     'supabase' => [
         'url' => env('SUPABASE_URL', ''),
+        // Public browser key only (anon). Never use the service-role key here.
+        'anon_key' => env('SUPABASE_ANON_KEY', ''),
         'key' => env('SUPABASE_SERVICE_ROLE_KEY', ''),
         'bucket' => env('SUPABASE_BUCKET', 'proofs'),
         // Keep existing public-bucket deployments working. Set this to false
         // when the Supabase bucket is private so the app issues short-lived
         // signed object URLs instead of redirecting to a public URL.
         'bucket_public' => env('SUPABASE_BUCKET_PUBLIC', true),
+        // Server-declared realtime channel names. Keep payloads signal-only.
+        'realtime_dashboard_channel' => env('SUPABASE_REALTIME_DASHBOARD_CHANNEL', 'trifair-dashboard'),
+        'realtime_public_stats_channel' => env('SUPABASE_REALTIME_PUBLIC_STATS_CHANNEL', 'trifair-public-stats'),
+        'realtime_user_channel_prefix' => env('SUPABASE_REALTIME_USER_CHANNEL_PREFIX', 'trifair-user-'),
+        // Disabled by default. Enable only after approved DB/RLS/channel auth.
+        'realtime_private_enabled' => (bool) env('SUPABASE_REALTIME_PRIVATE_ENABLED', false),
+        'realtime_public_enabled' => (bool) env('SUPABASE_REALTIME_PUBLIC_ENABLED', false),
     ],
 
     'cleanup_token' => env('CLEANUP_TOKEN', ''),

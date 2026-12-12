@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Complaints — TriFair</title>
+    <title>My Complaints â€” TriFair</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="stylesheet" href="{{ asset('css/tailwind.css') }}">
@@ -27,7 +27,7 @@
         </div>
     </header>
 
-    {{-- Which Google account these complaints belong to — a passenger juggling
+    {{-- Which Google account these complaints belong to â€” a passenger juggling
          two or three accounts must never wonder whose tickets are on screen. --}}
     <div class="border-b border-slate-200 bg-white">
         <div class="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
@@ -53,6 +53,7 @@
     </div>
 
     <main class="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
+        <div id="passengerLiveRoot">
 
         @if (session('status'))
             <div class="tw-alert tw-alert-success mb-6">
@@ -68,7 +69,7 @@
             </div>
         @elseif ($errors->any())
             {{-- Google sign-in failures (cancelled chooser, unverified address)
-                 land here after a switch attempt — without this they would be
+                 land here after a switch attempt â€” without this they would be
                  swallowed, because only the follow-up error was ever rendered. --}}
             <div class="tw-alert tw-alert-danger mb-6">
                 <i class="bi bi-exclamation-triangle-fill mt-0.5"></i>
@@ -103,7 +104,7 @@
                 <div class="text-sm font-bold text-navy-700">No one can see your identity</div>
                 <p class="mt-0.5 text-xs leading-relaxed text-navy-700/80">
                     <strong>The driver CANNOT see your name, email, or contact number.</strong>
-                    Your details are used only by TriFair/TFRB for status updates and investigation — they are never shown to the driver or other passengers.
+                    Your details are used only by TriFair/TFRB for status updates and investigation â€” they are never shown to the driver or other passengers.
                 </p>
             </div>
         </div>
@@ -165,7 +166,7 @@
                                     You may have used a different Google account when you complained. You are currently signed in as
                                     <span class="font-semibold text-navy-700">{{ Auth::user()->email }}</span>
                                     @if (filled(config('services.google.client_id')) && filled(config('services.google.client_secret')))
-                                        — choose that account to see its complaints there.
+                                        â€” choose that account to see its complaints there.
                                     @endif
                                 </p>
                                 @if (filled(config('services.google.client_id')) && filled(config('services.google.client_secret')))
@@ -202,8 +203,72 @@
         </section>
 
         <p class="mt-10 border-t border-slate-200 pt-6 text-center text-xs text-slate-400">
-            TriFair — Passenger Feedback System. Your identity stays private from drivers.
+            TriFair â€” Passenger Feedback System. Your identity stays private from drivers.
         </p>
+        </div>
     </main>
+
+    @include('partials.realtime-config')
+    <script>
+    (function () {
+        var root = document.getElementById('passengerLiveRoot');
+        if (!root) return;
+        var lastSignature = null;
+
+        function computeSignature(html) {
+            var m = html.match(/id="passengerLiveRoot">([\s\S]*?)<\/div>\s*<\/main>/);
+            var chunk = m ? m[1] : html;
+            var text = chunk.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            return String(text.length) + ':' + text.slice(0, 120) + ':' + text.slice(-120);
+        }
+
+        function refresh() {
+            return fetch(window.location.href, {
+                headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            })
+                .then(function (r) { if (!r.ok) throw new Error('refresh failed'); return r.text(); })
+                .then(function (html) {
+                    var sig = computeSignature(html);
+                    if (sig === lastSignature) return;
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    var next = doc.getElementById('passengerLiveRoot');
+                    if (!next) return;
+                    var active = document.activeElement;
+                    if (active && root.contains(active)) {
+                        var tag = (active.tagName || '').toLowerCase();
+                        if (tag === 'textarea' || tag === 'input' || tag === 'select') return;
+                    }
+                    lastSignature = sig;
+                    root.innerHTML = next.innerHTML;
+                })
+                .catch(function () {});
+        }
+
+        var cfg = window.TriFairRealtimeConfig || {};
+        var channels = [];
+        if (cfg.privateEnabled && cfg.userId && cfg.userChannelPrefix) channels.push(String(cfg.userChannelPrefix) + String(cfg.userId));
+        var statusEl = document.querySelector('[data-realtime-status]');
+
+        if (window.TriFairRealtime && typeof window.TriFairRealtime.initRealtime === 'function') {
+            window.TriFairRealtime.initRealtime({
+                channels: channels,
+                realtimeEnabled: !!(cfg.privateEnabled && channels.length),
+                onRefresh: refresh,
+                pollIntervalMs: 15000,
+                hiddenPollIntervalMs: 60000,
+                debounceMs: 800,
+                statusEl: statusEl,
+                label: 'passenger-dashboard'
+            });
+        } else {
+            setInterval(refresh, 15000);
+            document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+        }
+
+        setTimeout(refresh, 3000);
+    })();
+    </script>
+
 </body>
 </html>

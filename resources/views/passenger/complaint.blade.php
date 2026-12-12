@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ $rating->reference_number }} — Complaint — TriFair</title>
+    <title>{{ $rating->reference_number }} â€” Complaint â€” TriFair</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
     <link rel="stylesheet" href="{{ asset('css/tailwind.css') }}">
@@ -17,6 +17,7 @@
     </header>
 
     <main class="mx-auto max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
+        <div id="passengerLiveRoot">
         @if (session('status'))
             <div class="tw-alert tw-alert-success mb-5"><i class="bi bi-check-circle-fill tw-alert-icon"></i><span>{{ session('status') }}</span></div>
         @endif
@@ -45,6 +46,70 @@
                 </div>
             </section>
         @endif
+        </div>
     </main>
+
+    @include('partials.realtime-config')
+    <script>
+    (function () {
+        var root = document.getElementById('passengerLiveRoot');
+        if (!root) return;
+        var lastSignature = null;
+
+        function computeSignature(html) {
+            var m = html.match(/id="passengerLiveRoot">([\s\S]*?)<\/div>\s*<\/main>/);
+            var chunk = m ? m[1] : html;
+            var text = chunk.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            return String(text.length) + ':' + text.slice(0, 120) + ':' + text.slice(-120);
+        }
+
+        function refresh() {
+            return fetch(window.location.href, {
+                headers: { 'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            })
+                .then(function (r) { if (!r.ok) throw new Error('refresh failed'); return r.text(); })
+                .then(function (html) {
+                    var sig = computeSignature(html);
+                    if (sig === lastSignature) return;
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    var next = doc.getElementById('passengerLiveRoot');
+                    if (!next) return;
+                    var active = document.activeElement;
+                    if (active && root.contains(active)) {
+                        var tag = (active.tagName || '').toLowerCase();
+                        if (tag === 'textarea' || tag === 'input' || tag === 'select') return;
+                    }
+                    lastSignature = sig;
+                    root.innerHTML = next.innerHTML;
+                })
+                .catch(function () {});
+        }
+
+        var cfg = window.TriFairRealtimeConfig || {};
+        var channels = [];
+        if (cfg.privateEnabled && cfg.userId && cfg.userChannelPrefix) channels.push(String(cfg.userChannelPrefix) + String(cfg.userId));
+        var statusEl = document.querySelector('[data-realtime-status]');
+
+        if (window.TriFairRealtime && typeof window.TriFairRealtime.initRealtime === 'function') {
+            window.TriFairRealtime.initRealtime({
+                channels: channels,
+                realtimeEnabled: !!(cfg.privateEnabled && channels.length),
+                onRefresh: refresh,
+                pollIntervalMs: 15000,
+                hiddenPollIntervalMs: 60000,
+                debounceMs: 800,
+                statusEl: statusEl,
+                label: 'passenger-complaint'
+            });
+        } else {
+            setInterval(refresh, 15000);
+            document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+        }
+
+        setTimeout(refresh, 3000);
+    })();
+    </script>
+
 </body>
 </html>

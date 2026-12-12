@@ -13,6 +13,7 @@
         initCollapsibleCardLists();
         initNotificationCards();
         initNotificationLive();
+        initShellLive();
         initOperatorModals();
         initFranchiseModals();
         initSuspendModals();
@@ -96,7 +97,7 @@
         function setText(id, value) {
             var el = document.getElementById(id);
             if (el) {
-                el.textContent = value == null || value === '' ? '—' : value;
+                el.textContent = value == null || value === '' ? 'â€”' : value;
             }
         }
 
@@ -131,7 +132,7 @@
         function setText(id, value) {
             var el = document.getElementById(id);
             if (el) {
-                el.textContent = value == null || value === '' ? '—' : value;
+                el.textContent = value == null || value === '' ? 'â€”' : value;
             }
         }
 
@@ -154,7 +155,7 @@
             if (op.contact) {
                 contact.innerHTML = '<a href="tel:' + escHtml(op.contact) + '" class="font-semibold text-navy-600 hover:underline">' + escHtml(op.contact) + '</a>';
             } else {
-                contact.textContent = '—';
+                contact.textContent = 'â€”';
             }
         }
 
@@ -172,12 +173,12 @@
             if (op.franchiseNo) {
                 var line = 'No. <span class="font-mono font-semibold">' + escHtml(op.franchiseNo) + '</span>';
                 if (op.franchiseIssued) {
-                    line += ' · from ' + escHtml(op.franchiseIssued);
+                    line += ' Â· from ' + escHtml(op.franchiseIssued);
                 }
                 if (op.franchiseValidUntil) {
-                    line += ' → until ' + escHtml(op.franchiseValidUntil);
+                    line += ' â†’ until ' + escHtml(op.franchiseValidUntil);
                 } else {
-                    line += ' · no expiry';
+                    line += ' Â· no expiry';
                 }
                 if (op.franchiseStatus === 'expired') {
                     line += ' <span class="tw-badge tw-badge-red">Expired</span>';
@@ -210,14 +211,14 @@
                 if (op.suspensionFrom) {
                     lines += ' <span class="text-xs text-slate-400">(from ' + escHtml(op.suspensionFrom) + ')</span>';
                 }
-                lines += '<div class="mt-1.5 text-slate-700">' + escHtml(op.suspensionReason || '—') + '</div>';
+                lines += '<div class="mt-1.5 text-slate-700">' + escHtml(op.suspensionReason || 'â€”') + '</div>';
                 if (op.suspensionBy) {
                     lines += '<div class="mt-0.5 text-xs text-slate-400">By ' + escHtml(op.suspensionBy) + '</div>';
                 }
                 suspension.innerHTML = lines;
                 suspensionWrap.classList.remove('hidden');
             } else {
-                suspension.textContent = '—';
+                suspension.textContent = 'â€”';
                 suspensionWrap.classList.add('hidden');
             }
         }
@@ -286,7 +287,7 @@
             }
             var subtitle = document.getElementById('suspendModalSubtitle');
             if (subtitle) {
-                subtitle.textContent = (op.name || '') + (op.toda ? ' · ' + op.toda : '');
+                subtitle.textContent = (op.name || '') + (op.toda ? ' Â· ' + op.toda : '');
             }
 
             var wrap = document.getElementById('suspendTodaWrap');
@@ -536,6 +537,51 @@
         }
     }
 
+    function initShellLive() {
+        if (window.__trifairDashboardLive) return;
+        var listEl = document.getElementById('notificationList');
+        if (listEl) return; // notifications page has its own live handler
+        var summaryUrl = document.body ? document.body.getAttribute('data-notifications-summary') : null;
+        if (!summaryUrl) return;
+        var badges = document.querySelectorAll('[data-unread-badge]');
+        if (!badges.length) return;
+
+        function poll() {
+            return fetch(summaryUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                .then(function (r) { if (!r.ok) throw new Error('summary failed'); return r.json(); })
+                .then(function (data) {
+                    if (typeof data.unreadCount !== 'number') return;
+                    updateUnreadBadges(data.unreadCount);
+                })
+                .catch(function () {});
+        }
+
+        var cfg = window.TriFairRealtimeConfig || {};
+        var channels = [];
+        if (cfg.privateEnabled && cfg.dashboardChannel) channels.push(cfg.dashboardChannel);
+        if (cfg.privateEnabled && cfg.userId && cfg.userChannelPrefix) channels.push(String(cfg.userChannelPrefix) + String(cfg.userId));
+        var statusEl = document.querySelector('[data-realtime-status]');
+
+        if (window.TriFairRealtime && typeof window.TriFairRealtime.initRealtime === 'function') {
+            window.TriFairRealtime.initRealtime({
+                channels: channels,
+                realtimeEnabled: !!(cfg.privateEnabled && channels.length),
+                onRefresh: poll,
+                pollIntervalMs: 30000,
+                hiddenPollIntervalMs: 120000,
+                debounceMs: 700,
+                statusEl: statusEl,
+                label: 'shell'
+            });
+        } else {
+            setInterval(poll, 30000);
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) poll();
+            });
+        }
+
+        setTimeout(poll, 5000);
+    }
     function initNotificationLive() {
         var listEl = document.getElementById('notificationList');
         if (!listEl) return;
@@ -565,14 +611,37 @@
         }
 
         function poll() {
-            fetch(window.location.href, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            return fetch(window.location.href, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
                 .then(function (r) { if (!r.ok) throw new Error('poll failed'); return r.json(); })
                 .then(render)
                 .catch(function () {});
         }
 
+        var cfg = window.TriFairRealtimeConfig || {};
+        var channels = [];
+        if (cfg.privateEnabled && cfg.dashboardChannel) channels.push(cfg.dashboardChannel);
+        if (cfg.privateEnabled && cfg.userId && cfg.userChannelPrefix) channels.push(String(cfg.userChannelPrefix) + String(cfg.userId));
+        var statusEl = document.querySelector('[data-realtime-status]');
+
+        if (window.TriFairRealtime && typeof window.TriFairRealtime.initRealtime === 'function') {
+            window.TriFairRealtime.initRealtime({
+                channels: channels,
+                realtimeEnabled: !!(cfg.privateEnabled && channels.length),
+                onRefresh: poll,
+                pollIntervalMs: 30000,
+                hiddenPollIntervalMs: 120000,
+                debounceMs: 700,
+                statusEl: statusEl,
+                label: 'notifications'
+            });
+        } else {
+            setInterval(poll, 30000);
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) poll();
+            });
+        }
+
         setTimeout(poll, 4000);
-        setInterval(poll, 30000);
     }
 
     function initPasswordToggles() {
@@ -602,7 +671,7 @@
                 var shown = files.slice(0, MAX);
                 var names = shown.map(function (f) { return f.name; }).join(', ');
                 var extra = files.length - shown.length;
-                var note = names + (extra > 0 ? ' (+' + extra + ' more — only ' + MAX + ' files can be uploaded)' : '');
+                var note = names + (extra > 0 ? ' (+' + extra + ' more â€” only ' + MAX + ' files can be uploaded)' : '');
                 list.textContent = '';
                 var span = document.createElement('span');
                 span.className = 'inline-flex items-center gap-1 text-emerald-600';
@@ -720,7 +789,7 @@
         // Event delegation: the operators live-search replaces the <tbody>
         // (and its [data-tw-dropdown] buttons) on every keystroke, so the
         // toggle is bound here on the document instead of per-button at init.
-        // This keeps the grouped actions (Edit/Approve/Assign/Archive…) working
+        // This keeps the grouped actions (Edit/Approve/Assign/Archiveâ€¦) working
         // on freshly re-rendered rows.
         document.addEventListener('click', function (e) {
             var btn = e.target.closest ? e.target.closest('[data-tw-dropdown]') : null;
@@ -768,7 +837,7 @@
 
                 var original = label ? label.textContent : '';
                 btn.disabled = true;
-                if (label) label.textContent = 'Preparing…';
+                if (label) label.textContent = 'Preparingâ€¦';
 
                 window.setTimeout(function () {
                     btn.disabled = false;
@@ -806,7 +875,7 @@
                     var opt = document.createElement('option');
                     opt.value = o.value;
                     opt.textContent = (o.value === '')
-                        ? (selected ? label + ' — All members' : 'All operators')
+                        ? (selected ? label + ' â€” All members' : 'All operators')
                         : o.label;
                     opt.setAttribute('data-toda', o.toda);
                     if (o.value === prev) opt.selected = true;
@@ -862,7 +931,7 @@
 
         function loadMemberDetail(url) {
             if (!url) return;
-            if (body) body.innerHTML = '<div class="flex items-center justify-center gap-2 p-10 text-slate-400"><i class="bi bi-arrow-repeat animate-spin"></i> Loading…</div>';
+            if (body) body.innerHTML = '<div class="flex items-center justify-center gap-2 p-10 text-slate-400"><i class="bi bi-arrow-repeat animate-spin"></i> Loadingâ€¦</div>';
             fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, credentials: 'same-origin' })
                 .then(function (res) { return res.json(); })
                 .then(function (data) {

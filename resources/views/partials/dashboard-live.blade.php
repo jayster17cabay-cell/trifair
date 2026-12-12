@@ -1,6 +1,7 @@
-{{-- Live clock + real-time dashboard polling (shared across roles) --}}
+﻿{{-- Live clock + realtime-aware dashboard refresh (shared across roles) --}}
 <script>
 (function () {
+    window.__trifairDashboardLive = true;
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
     function escHtml(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
 
@@ -20,7 +21,7 @@
         if (dtEl) {
             var t = fmt12(now.getHours());
             dtEl.textContent = days[now.getDay()].slice(0, 3) + ', ' + months[now.getMonth()].slice(0, 3) + ' ' + now.getDate()
-                + ', ' + now.getFullYear() + ' · ' + t.h + ':' + pad(now.getMinutes()) + ' ' + t.ampm;
+                + ', ' + now.getFullYear() + ' \u00b7 ' + t.h + ':' + pad(now.getMinutes()) + ' ' + t.ampm;
         }
     }
     updateClock();
@@ -124,7 +125,7 @@
     }
 
     function poll() {
-        fetch(window.location.href, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+        return fetch(window.location.href, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
             .then(function (r) { if (!r.ok) throw new Error('poll failed'); return r.json(); })
             .then(function (data) {
                 Object.keys(data).forEach(function (key) {
@@ -158,7 +159,30 @@
             .catch(function () {});
     }
 
+    var cfg = window.TriFairRealtimeConfig || {};
+    var channels = [];
+    if (cfg.privateEnabled && cfg.dashboardChannel) channels.push(cfg.dashboardChannel);
+    var statusEl = document.querySelector('[data-realtime-status]');
+
+    if (window.TriFairRealtime && typeof window.TriFairRealtime.initRealtime === 'function') {
+        window.TriFairRealtime.initRealtime({
+            channels: channels,
+            realtimeEnabled: !!(cfg.privateEnabled && channels.length),
+            onRefresh: poll,
+            pollIntervalMs: 5000,
+            hiddenPollIntervalMs: 30000,
+            debounceMs: 700,
+            statusEl: statusEl,
+            label: 'dashboard'
+        });
+    } else {
+        setTimeout(poll, 1500);
+        setInterval(poll, 5000);
+        document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) poll();
+        });
+    }
+
     setTimeout(poll, 1500);
-    setInterval(poll, 5000);
 })();
 </script>

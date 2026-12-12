@@ -39,7 +39,7 @@
     <link rel="stylesheet" href="{{ asset('css/tailwind.css') . '?v=' . filemtime(public_path('css/tailwind.css')) }}">
     @stack('head')
 </head>
-<body>
+<body data-notifications-summary="{{ route('notifications.summary') }}" data-realtime-page="admin">
     <nav class="tw-topbar">
         <div class="flex items-center gap-3">
             <button id="sidebarToggle" type="button" class="tw-topbar-icon-btn inline-flex items-center justify-center rounded-md bg-white/10 text-white transition-colors hover:bg-white/20" aria-label="Toggle menu">
@@ -59,6 +59,7 @@
             @endif
             <div class="hidden text-right md:block">
                 <div class="text-[11px] font-bold text-white/60" data-live-clock="datetime"></div>
+                <div class="text-[10px] font-semibold text-white/40" data-realtime-status aria-live="polite">Auto-refresh active</div>
             </div>
             @include('partials.toda-switcher')
             @if ($shell['showBell'])
@@ -139,6 +140,7 @@
     </div>
 
     @stack('scripts')
+    @include('partials.realtime-config')
     <script src="{{ asset('js/app.js') . '?v=' . filemtime(public_path('js/app.js')) }}"></script>
 </body>
 </html>

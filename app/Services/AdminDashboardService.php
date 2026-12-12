@@ -43,6 +43,14 @@ class AdminDashboardService
         Cache::forget('admin_dashboard:superadmin');
         Cache::forget('admin_dashboard:tfrb');
         Cache::forget('landing:rating_stats');
+
+        // Signal-only realtime hints (no private payload). Polling remains fallback.
+        if ((bool) config('services.supabase.realtime_public_enabled', false)) {
+            \App\Helpers\SupabaseRealtime::signal((string) config('services.supabase.realtime_public_stats_channel', 'trifair-public-stats'));
+        }
+        if ((bool) config('services.supabase.realtime_private_enabled', false)) {
+            \App\Helpers\SupabaseRealtime::signal((string) config('services.supabase.realtime_dashboard_channel', 'trifair-dashboard'));
+        }
     }
 
     /**

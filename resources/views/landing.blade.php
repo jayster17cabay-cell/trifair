@@ -549,12 +549,14 @@
     document.querySelectorAll('.anim').forEach(function (el) { observer.observe(el); });
 </script>
 
+@include('partials.realtime-config')
 <script>
     (function () {
         var statsUrl = @json(route('landing.stats'));
         if (!statsUrl) return;
 
         var numberFormat = new Intl.NumberFormat();
+        var lastSignature = null;
 
         function starMarkup(average) {
             var full = Math.floor(average);
@@ -567,27 +569,49 @@
         }
 
         function refresh() {
-            fetch(statsUrl, { headers: { 'Accept': 'application/json' } })
+            return fetch(statsUrl, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
                 .then(function (res) { return res.ok ? res.json() : null; })
                 .then(function (data) {
                     if (!data) return;
                     var avg = Number(data.average) || 0;
+                    var total = Number(data.total) || 0;
+                    var month = Number(data.thisMonth) || 0;
+                    var signature = [avg.toFixed(1), total, month].join('|');
+                    if (signature === lastSignature) return;
+                    lastSignature = signature;
+
                     var avgEl = document.querySelector('[data-landing-stat="average"]');
                     var totalEl = document.querySelector('[data-landing-stat="total"]');
                     var monthEl = document.querySelector('[data-landing-stat="thisMonth"]');
                     var starsEl = document.querySelector('[data-landing-stars]');
                     if (avgEl) avgEl.textContent = avg.toFixed(1);
                     if (starsEl) starsEl.innerHTML = starMarkup(avg);
-                    if (totalEl) totalEl.textContent = numberFormat.format(Number(data.total) || 0);
-                    if (monthEl) monthEl.textContent = '+' + numberFormat.format(Number(data.thisMonth) || 0) + ' new';
+                    if (totalEl) totalEl.textContent = numberFormat.format(total);
+                    if (monthEl) monthEl.textContent = '+' + numberFormat.format(month) + ' new';
                 })
                 .catch(function () {});
         }
 
-        setInterval(refresh, 15000);
-        document.addEventListener('visibilitychange', function () {
-            if (!document.hidden) refresh();
-        });
+        var cfg = window.TriFairRealtimeConfig || {};
+        var channels = (cfg.publicEnabled && cfg.publicStatsChannel) ? [cfg.publicStatsChannel] : [];
+        if (window.TriFairRealtime && typeof window.TriFairRealtime.initRealtime === 'function') {
+            window.TriFairRealtime.initRealtime({
+                channels: channels,
+                realtimeEnabled: !!(cfg.publicEnabled && channels.length),
+                onRefresh: refresh,
+                pollIntervalMs: 15000,
+                hiddenPollIntervalMs: 60000,
+                debounceMs: 500,
+                label: 'landing-stats'
+            });
+        } else {
+            setInterval(refresh, 15000);
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) refresh();
+            });
+        }
+
+        refresh();
     })();
 </script>
 

@@ -330,6 +330,7 @@ Route::middleware(['auth', 'role:operator_president', 'president.active', 'toda.
 // own staff users have no notification UI)
 Route::middleware(['auth', 'role:superadmin,tfrb_officer,operator_president'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/summary', [NotificationController::class, 'summary'])->name('notifications.summary');
     Route::get('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markReadAjax'])->name('notifications.readAjax');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.readAll');

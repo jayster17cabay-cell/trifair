@@ -20,6 +20,12 @@ class Notification extends Model
         $forget = function (self $notification) {
             if ($notification->user_id) {
                 Cache::forget('notif_unread:' . $notification->user_id);
+
+                // Signal-only hint for that user's private channel (no payload data).
+                if ((bool) config('services.supabase.realtime_private_enabled', false)) {
+                    $prefix = (string) config('services.supabase.realtime_user_channel_prefix', 'trifair-user-');
+                    \App\Helpers\SupabaseRealtime::signal($prefix . $notification->user_id);
+                }
             }
         };
 

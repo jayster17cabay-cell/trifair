@@ -139,4 +139,11 @@ class NotificationController extends Controller
 
         return back()->with('success', 'All notifications marked as read.');
     }
+
+    public function summary()
+    {
+        return response()->json([
+            'unreadCount' => Notification::forUser(Auth::id())->unread()->count(),
+        ]);
+    }
 }
