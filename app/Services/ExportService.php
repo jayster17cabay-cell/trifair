@@ -68,7 +68,7 @@ class ExportService
 
     public function operatorsFormat(\Illuminate\Support\Collection $operators, string $format): Response
     {
-        $headers = ['ID', 'Name', 'Email', 'TODA', 'Plate No.', 'Body No.', 'Motorcycle Model', 'Contact', 'Address', 'Status', 'Archived', 'Registered'];
+        $headers = ['ID', 'Name', 'Email', 'TODA', 'Plate No.', 'Body No.', 'Motorcycle Model', 'Contact', 'Address', 'Status', 'Registered'];
         $rows = $operators->map(function ($o) {
             return [
                 $o->id,
@@ -81,7 +81,6 @@ class ExportService
                 $o->contact_number ?? '',
                 $o->address ?? '',
                 ucfirst($o->status),
-                $o->isArchived() ? 'Yes' : '',
                 $o->created_at?->format('Y-m-d H:i') ?? '',
             ];
         })->all();
