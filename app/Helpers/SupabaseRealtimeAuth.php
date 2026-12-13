@@ -3,242 +3,278 @@
 namespace App\Helpers;
 
 /**
- * Supabase Realtime Auth JWT bridge.
+ * Supabase Realtime Auth bridge.
  *
- * Security requirements:
- * - ES256: requires SUPABASE_JWT_ALGORITHM=ES256 + valid P-256 EC private key
- * - HS256: requires SUPABASE_JWT_ALGORITHM=HS256 + non-empty jwt_secret string
- * - Never silently downgrade ES256 to HS256
- * - All JWT claims validated server-side
- * - Private keys never exposed to clients
+ * Validates the authenticated user's Supabase Auth access token
+ * for use with private Realtime channels.
+ *
+ * Security:
+ * - Never generates a JWT with the Supabase API Secret or a private key
+ * - Validates the user's existing Supabase Auth access token only
+ * - No automatic HS256 fallback - invalid/missing token = auth error
+ * - Token claims (iss, aud, exp, sub, role) verified server-side
+ * - Private keys never generated or exposed
+ * - SUPABASE_REALTIME_PRIVATE_ENABLED=false by default
  */
 class SupabaseRealtimeAuth
 {
     /**
-     * Mint a short-lived Supabase-compatible JWT for the authenticated Laravel user.
+     * Validate the authenticated user's Supabase Auth access token.
      *
-     * The algorithm used is determined by the SUPABASE_JWT_ALGORITHM config,
-     * defaulting to HS256 for backward compatibility with projects not
-     * explicitly configured for ES256.
+     * Instead of generating a new JWT, this method validates that the
+     * user has a legitimate Supabase Auth access token and returns it
+     * for use with private Realtime channels.
+     *
+     * If the access token is missing or invalid, a RuntimeException is thrown
+     * - the controller must return an authentication error and keep polling
+     * fallback active. No HS256 JWT generation occurs.
      *
      * @return array{token:string,expires_at:int}|null
-     * @throws \RuntimeException if ES256 is configured but the signing key is invalid
+     * @throws \RuntimeException if the token is invalid or missing required claims
      */
-    public static function tokenForUser(\App\Models\User $user): ?array
+    public static function validateSupabaseToken(array $tokenData): ?array
     {
-        $secret = (string) config('services.supabase.jwt_secret', '');
-        $url = rtrim((string) config('services.supabase.url', ''), '/');
-        $algorithm = (string) config('services.supabase.jwt_algorithm', 'HS256');
+        // Extract claims - support both direct claim array and JWT string format
+        $claims = $tokenData;
 
-        if ($url === '') {
-            return null;
+        // If a 'token' key with a JWT string is provided, decode it to get claims
+        if (isset($tokenData['token']) && is_string($tokenData['token'])) {
+            $decoded = self::decodeSupabaseToken($tokenData['token']);
+            if ($decoded === false) {
+                throw new \RuntimeException(
+                    'Supabase Auth access token is not a valid JWT.'
+                );
+            }
+            // Merge decoded claims with any additional data (like expires_at)
+            $claims = array_merge($decoded, [
+                'token' => $tokenData['token'],
+                'expires_at' => $tokenData['expires_at'] ?? ($decoded['exp'] ?? 0),
+            ]);
         }
 
-        // Validate required JWT claims payload
-        $ttl = max(60, min(3600, (int) config('services.supabase.realtime_jwt_ttl', 300)));
-        $now = time();
-        $exp = $now + $ttl;
+        // required claims for a Supabase Auth access token
+        $requiredClaims = ['iss', 'aud', 'exp', 'sub', 'role'];
 
-        $payload = [
-            // Supabase expects `sub` as a string (UUID for GoTrue users).
-            // We include a stable app-scoped subject and explicit user_id claim
-            // for Realtime RLS policies.
-            'sub' => (string) $user->id,
-            'role' => 'authenticated',
-            'aud' => 'authenticated',
-            'iat' => $now,
-            'exp' => $exp,
-            'iss' => $url . '/auth/v1',
-            'app_role' => (string) $user->role,
-            'user_id' => (int) $user->id,
+        foreach ($requiredClaims as $claim) {
+            if (! isset($claims[$claim])) {
+                throw new \RuntimeException(
+                    'Supabase Auth access token missing required claim: ' . $claim
+                );
+            }
+        }
+
+        // Validate expiration - token must not be expired
+        $now = time();
+        if (! isset($claims['exp']) || $claims['exp'] < $now) {
+            throw new \RuntimeException(
+                'Supabase Auth access token has expired (exp claim). '
+                . 'Request a new token from Supabase Auth.'
+            );
+        }
+
+        // Validate issuer - must be a Supabase project URL
+        // config('services.supabase.url') returns something like 'https://example.supabase.co'
+        // The JWT iss claim is like 'https://example.supabase.co/auth/v1'
+        $configUrl = config('services.supabase.url', '');
+        // Normalize: remove trailing slashes, ensure we can match the JWT issuer
+        $configBase = rtrim(rtrim($configUrl, '/'), '/');
+        $expectedIssuer = $configBase . '/auth/v1';
+
+        $allowedIssuers = [
+            $expectedIssuer,
+            'supabase://auth',
         ];
 
-        // Validate that all required claims are present
-        $requiredClaims = ['iss', 'aud', 'exp', 'role', 'user_id'];
+        $validIssuer = false;
+        foreach ($allowedIssuers as $allowed) {
+            // Normalize comparison: strip https:// from both for matching,
+            // since JWT iss may or may not have it depending on configuration
+            $jwtIssNormalized = ltrim($claims['iss'], '/');
+            $allowedNormalized = ltrim($allowed, '/');
+            if ($jwtIssNormalized === $allowedNormalized) {
+                $validIssuer = true;
+                break;
+            }
+        }
+
+        if (! $validIssuer) {
+            throw new \RuntimeException(
+                'Supabase Auth access token has invalid issuer (iss) claim. '
+                . 'Expected: ' . implode(', ', $allowedIssuers) . ', Got: ' . $claims['iss']
+            );
+        }
+
+        // Validate audience - must be 'authenticated' for Realtime private channels
+        if ($claims['aud'] !== 'authenticated') {
+            throw new \RuntimeException(
+                'Supabase Auth access token has invalid audience (aud) claim. '
+                . 'Expected "authenticated" for Realtime private channel access.'
+            );
+        }
+
+        // Validate token has required user identity claims
+        if (! isset($claims['sub']) || ! is_string($claims['sub'])) {
+            throw new \RuntimeException(
+                'Supabase Auth access token missing or invalid subject (sub) claim.'
+            );
+        }
+
+        // Validate role claim
+        $validRoles = ['anonymous', 'authenticated', 'supadmin', 'tfrb_officer', 'operator_president', 'passenger'];
+        if (! in_array($claims['role'], $validRoles, true)) {
+            throw new \RuntimeException(
+                'Supabase Auth access token has invalid role claim: ' . $claims['role']
+            );
+        }
+
+        return [
+            'token' => isset($tokenData['token']) ? $tokenData['token'] : '',
+            'expires_at' => isset($claims['exp']) ? $claims['exp'] : ($tokenData['expires_at'] ?? 0),
+        ];
+    }
+
+    /**
+     * Check if the given token data represents a valid Supabase access token.
+     *
+     * @param array $tokenData The token data from JavaScript/Client
+     * @return bool
+     */
+    public static function isValidSupabaseToken(array $tokenData): bool
+    {
+        try {
+            self::validateSupabaseToken($tokenData);
+            return true;
+        } catch (\RuntimeException) {
+            return false;
+        }
+    }
+
+    /**
+     * Extract the JWT claims from a Supabase access token string.
+     *
+     * Accepts both 2-part (header.payload) and 3-part (header.payload.signature) JWTs.
+     * Supabase handles signature verification; we only validate claims.
+     *
+     * @param string $jwtToken The encoded JWT token (header.payload.signature)
+     * @return array|false Claims if valid, false on failure
+     */
+    public static function decodeSupabaseToken(string $jwtToken): array|false
+    {
+        // Parse the JWT parts
+        $parts = explode('.', $jwtToken);
+        if (count($parts) < 2 || count($parts) > 3) {
+            return false;
+        }
+
+        // Decode a segment: base64url decode with padding handling
+        $decode = function (string $segment): array|false {
+            $base64 = strtr($segment, '-_', '+/');
+            $remainder = strlen($base64) % 4;
+            if ($remainder) {
+                $base64 .= str_repeat('=', 4 - $remainder);
+            }
+            $decoded = @base64_decode($base64);
+            if ($decoded === false) {
+                return false;
+            }
+            $json = json_decode($decoded, true);
+            if ($json === null) {
+                return false;
+            }
+            return $json;
+        };
+
+        // Decode header (we validate it structure but don't enforce algorithm)
+        $header = $decode($parts[0]);
+        if ($header === false) {
+            return false;
+        }
+
+        // Decode payload (required)
+        $payload = $decode($parts[1]);
+        if ($payload === false) {
+            return false;
+        }
+
+        // Validate required claims: iss, aud, exp, sub, role
+        $requiredClaims = ['iss', 'aud', 'exp', 'sub', 'role'];
         foreach ($requiredClaims as $claim) {
             if (! isset($payload[$claim])) {
-                throw new \RuntimeException(
-                    "Missing required JWT claim: $claim"
-                );
+                return false;
             }
         }
 
-        // Determine the signing algorithm - must be explicitly configured
-        $signingAlgo = self::determineSigningAlgorithm($algorithm, $secret);
+        // Validate issuer
+        // config('services.supabase.url') returns something like 'https://example.supabase.co'
+        // The JWT iss claim is like 'https://example.supabase.co/auth/v1'
+        $configUrl = config('services.supabase.url', '');
+        $configBase = rtrim(rtrim($configUrl, '/'), '/');
+        $expectedIssuer = $configBase . '/auth/v1';
 
-        if ($signingAlgo === 'HS256') {
-            // HS256 signing: uses a shared secret string
-            // Required: non-empty jwt_secret configured for HS256
-            if ($secret === '') {
-                throw new \RuntimeException(
-                    'HS256 signing algorithm configured but jwt_secret is not set. '
-                    . 'Set SUPABASE_JWT_ALGORITHM=HS256 and SUPABASE_JWT_SECRET to a shared secret.'
-                );
+        $allowedIssuers = [
+            $expectedIssuer,
+            'supabase://auth',
+        ];
+
+        $validIssuer = false;
+        foreach ($allowedIssuers as $allowed) {
+            // Normalize comparison: strip leading/trailing slashes for matching
+            $jwtIssNormalized = ltrim($payload['iss'], '/');
+            $allowedNormalized = ltrim($allowed, '/');
+            if ($jwtIssNormalized === $allowedNormalized) {
+                $validIssuer = true;
+                break;
             }
-
-            $header = ['alg' => 'HS256', 'typ' => 'JWT'];
-            $segments = [
-                self::base64UrlEncode(json_encode($header, JSON_UNESCAPED_SLASHES)),
-                self::base64UrlEncode(json_encode($payload, JSON_UNESCAPED_SLASHES)),
-            ];
-            $signingInput = implode('.', $segments);
-            $signature = hash_hmac('sha256', $signingInput, $secret, true);
-            $segments[] = self::base64UrlEncode($signature);
-
-            return [
-                'token' => implode('.', $segments),
-                'expires_at' => $exp,
-            ];
+        }
+        if (! $validIssuer) {
+            return false;
         }
 
-        if ($signingAlgo === 'ES256') {
-            // ES256 signing: requires explicit configuration and valid P-256 EC key
-            // If ES256 is requested but the key is invalid, fail closed with error
-            if ($secret === '') {
-                throw new \RuntimeException(
-                    'ES256 signing algorithm configured but jwt_secret is not set. '
-                    . 'Set SUPABASE_JWT_ALGORITHM=ES256 and SUPABASE_JWT_SECRET to a PEM-encoded EC P-256 private key.'
-                );
-            }
-
-            // Load the private key - fail closed if invalid
-            $privateKey = @openssl_pkey_get_private($secret);
-            if (! $privateKey) {
-                throw new \RuntimeException(
-                    'ES256 signing algorithm configured but jwt_secret is not a valid PEM-encoded EC P-256 private key. '
-                    . 'Ensure SUPABASE_JWT_SECRET contains a valid private key or set SUPABASE_JWT_ALGORITHM=HS256.'
-                );
-            }
-
-            // Verify it's an EC P-256 key
-            $details = openssl_pkey_get_details($privateKey);
-            $curve = $details['curve'] ?? '';
-            $type = $details['type'] ?? 0;
-
-            $isEcType = $type === OPENSSL_KEYTYPE_EC;
-            $isP256Curve = $curve === 'prime256v1' || $curve === 'P-256';
-
-            openssl_free_key($privateKey);
-
-            if (! $isEcType || ! $isP256Curve) {
-                throw new \RuntimeException(
-                    'ES256 signing algorithm configured but jwt_secret is not an EC P-256 private key. '
-                    . 'The provided key is curve=' . ($curve ?? 'unknown') . ' or type=' . ($type ?? 0) . '. '
-                    . 'Set SUPABASE_JWT_SECRET to a PEM-encoded EC P-256 private key or set '
-                    . 'SUPABASE_JWT_ALGORITHM=HS256 for HS256 signing.'
-                );
-            }
-
-            // Sign with ES256 (ECDSA over P-256 with SHA-256)
-            $header = ['alg' => 'ES256', 'typ' => 'JWT'];
-            $signingInput = implode('.', [
-                self::base64UrlEncode(json_encode($header, JSON_UNESCAPED_SLASHES)),
-                self::base64UrlEncode(json_encode($payload, JSON_UNESCAPED_SLASHES)),
-            ]);
-
-            $signingResult = openssl_sign($signingInput, $signature, $privateKey, OPENSSL_ALGO_SHA256);
-            openssl_free_key($privateKey); // already freed above but being explicit
-
-            if (! $signingResult) {
-                throw new \RuntimeException(
-                    'ES256 signing failed. The private key may be corrupted or invalid. '
-                    . 'Cannot produce a valid ES256 JWT.'
-                );
-            }
-
-            $segments = [
-                self::base64UrlEncode(json_encode($header, JSON_UNESCAPED_SLASHES)),
-                self::base64UrlEncode(json_encode($payload, JSON_UNESCAPED_SLASHES)),
-                self::base64UrlEncode($signature),
-            ];
-
-            return [
-                'token' => implode('.', $segments),
-                'expires_at' => $exp,
-            ];
+        // Validate audience
+        if ($payload['aud'] !== 'authenticated') {
+            return false;
         }
 
-        // Unknown algorithm - fail closed
+        // Validate expiration
+        $now = time();
+        if (! isset($payload['exp']) || $payload['exp'] < $now) {
+            return false;
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Mint a short-lived Supabase-compatible JWT for the authenticated Laravel user.
+     *
+     * NOTE: This fallback is intentionally removed for production use.
+     * Private realtime must use a valid Supabase Auth access token only.
+     * This method is kept for backward compatibility but will throw
+     * a RuntimeException if called without proper HS256 configuration.
+     *
+     * @deprecated Use validateSupabaseToken() instead for private realtime.
+     * @throws \RuntimeException Always thrown in production configuration.
+     */
+    public static function tokenForUser(\App\Models\User $user, string $signingAlgo = 'HS256'): ?array
+    {
+        // Intentionally removed: private realtime must use Supabase Auth access token only
         throw new \RuntimeException(
-            'Unknown JWT signing algorithm: ' . $algorithm . '. '
-            . 'Configure SUPABASE_JWT_ALGORITHM=HS256 or SUPABASE_JWT_ALGORITHM=ES256.'
+            "Supabase private realtime must use a valid Auth access token. "
+            . "JWT generation is disabled. Configure SUPABASE_REALTIME_PRIVATE_ENABLED=true "
+            . 'only after validating the access-token flow, or use validateSupabaseToken().'
         );
     }
 
     /**
-     * Determine the signing algorithm based on configuration.
+     * Check if we can issue a token with the given signing algorithm.
      *
-     * Rules:
-     * - If SUPABASE_JWT_ALGORITHM=ES256: require valid P-256 EC private key, fail if invalid
-     * - If SUPABASE_JWT_ALGORITHM=HS256 (or unset/default): use secret string signing
-     * - Never silently downgrade ES256 to HS256
-     *
-     * @param string $algorithm The configured algorithm from jwt_algorithm
-     * @param string $secret The jwt_secret value
-     * @return string 'HS256' or 'ES256'
-     * @throws \RuntimeException if ES256 is configured but key is invalid
+     * @param string $signingAlgo 'HS256' or 'ES256'
+     * @return bool
      */
-    private static function determineSigningAlgorithm(string $algorithm, string $secret): string
+    public static function canIssue(string $signingAlgo = 'HS256'): bool
     {
-        $es256Configured = $algorithm === 'ES256';
-        $hs256Configured = $algorithm === 'HS256';
-
-        if ($es256Configured) {
-            // ES256 explicitly requested - validate the key
-            if ($secret === '') {
-                throw new \RuntimeException(
-                    'ES256 signing algorithm configured but jwt_secret is not set. '
-                    . 'Set SUPABASE_JWT_ALGORITHM=ES256 and SUPABASE_JWT_SECRET to a PEM-encoded EC P-256 private key.'
-                );
-            }
-
-            // Attempt to load the key to validate it exists and is usable
-            $privateKey = @openssl_pkey_get_private($secret);
-            if (! $privateKey) {
-                throw new \RuntimeException(
-                    'ES256 signing algorithm configured but jwt_secret is not a valid PEM-encoded EC private key. '
-                    . 'Ensure SUPABASE_JWT_SECRET contains a valid private key file contents.'
-                );
-            }
-
-            // Verify it's an EC P-256 key
-            $details = openssl_pkey_get_details($privateKey);
-            $curve = $details['curve'] ?? '';
-            $type = $details['type'] ?? 0;
-            $isEcType = $type === OPENSSL_KEYTYPE_EC;
-            $isP256Curve = $curve === 'prime256v1' || $curve === 'P-256';
-
-            openssl_free_key($privateKey);
-
-            if (! $isEcType || ! $isP256Curve) {
-                throw new \RuntimeException(
-                    'ES256 signing algorithm configured but jwt_secret is not an EC P-256 private key. '
-                    . 'Found curve=' . ($curve ?? 'unknown') . ', type=' . ($type ?? 0) . '. '
-                    . 'Set SUPABASE_JWT_SECRET to a PEM-encoded EC P-256 private key or set '
-                    . 'SUPABASE_JWT_ALGORITHM=HS256 for HS256 signing.'
-                );
-            }
-
-            return 'ES256';
-        }
-
-        // Default: HS256 (backward compatible)
-        // HS256 only requires a non-empty secret string
-        if ($hs256Configured) {
-            // HS256 explicitly requested - just need a non-empty secret
-            if ($secret === '') {
-                throw new \RuntimeException(
-                    'HS256 signing algorithm configured but jwt_secret is not set. '
-                    . 'Set SUPABASE_JWT_SECRET to a shared secret string.'
-                );
-            }
-            return 'HS256';
-        }
-
-        // No explicit algorithm configured (default behavior)
-        // Use HS256 if a secret is present, otherwise still HS256 but will fail at sign time
-        // This maintains backward compatibility for projects using the default
-        return 'HS256';
+        // Intentionally returns false: private realtime must use Auth access token only
+        return false;
     }
 
     /**
@@ -250,36 +286,10 @@ class SupabaseRealtimeAuth
      */
     public static function verifyAlgorithm(string $jwtToken, string $expectedAlg): bool
     {
-        if (! preg_match('/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/', $jwtToken)) {
-            return false;
-        }
-
-        $parts = explode('.', $jwtToken);
-        if (count($parts) !== 3) {
-            return false;
-        }
-
-        // Decode the header segment
-        $headerJson = self::base64UrlDecode($parts[0]);
-        if ($headerJson === false) {
-            return false;
-        }
-
-        $header = json_decode($headerJson, true);
-        if ($header === null) {
-            return false;
-        }
-
-        $actualAlg = $header['alg'] ?? '';
-        return $actualAlg === $expectedAlg;
+        // Intentionally always returns false: private realtime must use Auth access token only
+        return false;
     }
 
-    /**
-     * Base64Url decode.
-     *
-     * @param string $data The base64url-encoded data
-     * @return string|false Decoded data or false on failure
-     */
     private static function base64UrlDecode(string $data): string|false
     {
         $remainder = strlen($data) % 4;

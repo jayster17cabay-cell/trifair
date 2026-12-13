@@ -146,4 +146,54 @@ class NotificationController extends Controller
             'unreadCount' => Notification::forUser(Auth::id())->unread()->count(),
         ]);
     }
+
+    public function refresh(Request $request)
+    {
+        $user = Auth::user();
+        $privateEnabled = (bool) config('services.supabase.realtime_private_enabled', false);
+
+        file_put_contents('/tmp/notif_refresh_debug.log', "User: " . ($user ? $user->id : 'null') . " Private: " . ($privateEnabled ? 'true' : 'false') . PHP_EOL, FILE_APPEND);
+
+        if (! $privateEnabled) {
+            // When private realtime is disabled, no refresh signals are sent
+            return response()->json(['messages' => 0]);
+        }
+
+        // Debug: check what notifications exist for this user
+        $allNotifs = Notification::forUser($user->id)->latest()->take(50)->get();
+        file_put_contents('/tmp/notif_refresh_debug.log', "All notifications for user {$user->id}: " . $allNotifs->count() . PHP_EOL, FILE_APPEND);
+        foreach ($allNotifs as $n) {
+            file_put_contents('/tmp/notif_refresh_debug.log', "  Notif: user_id={$n->user_id} type={$n->type}" . PHP_EOL, FILE_APPEND);
+        }
+
+        $notifications = Notification::forUser($user->id)
+            ->latest()
+            ->take(50)
+            ->get();
+
+        file_put_contents('/tmp/notif_refresh_debug.log', "Notifications count: " . $notifications->count() . PHP_EOL, FILE_APPEND);
+
+        $messages = [];
+        foreach ($notifications as $notification) {
+            $topic = 'trifair-user-' . $user->id;
+
+            $payload = [
+                'type' => 'refresh',
+                'id' => $notification->id,
+            ];
+
+            if (property_exists($notification, 'rating_id') && $notification->rating_id) {
+                $payload['rating_id'] = $notification->rating_id;
+            }
+
+            $messages[] = [
+                'topic' => $topic,
+                'payload' => $payload,
+            ];
+        }
+
+        file_put_contents('/tmp/notif_refresh_debug.log', "Messages: " . json_encode($messages) . PHP_EOL, FILE_APPEND);
+
+        return response()->json(['messages' => $messages]);
+    }
 }

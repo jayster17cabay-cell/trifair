@@ -340,6 +340,9 @@ Route::middleware(['auth', 'role:superadmin,tfrb_officer,operator_president'])->
 // Authenticated Realtime token (session -> short-lived Supabase JWT). No role/id input.
 Route::middleware(['auth'])->get('/realtime/auth', [RealtimeController::class, 'token'])->name('realtime.auth');
 
+// Notification refresh endpoint for private realtime polling fallback.
+Route::middleware(['auth'])->post('/notifications/refresh', [NotificationController::class, 'refresh'])->name('notifications.refresh');
+
 // Known proof paths are additionally checked against the authenticated
 // user's resource ownership. Guest links remain supported for signed email
 // links and public complaint follow-up links.

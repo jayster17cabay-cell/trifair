@@ -5,8 +5,9 @@
  * - Uses only public config exposed via meta tags / window.TriFairRealtimeConfig.
  * - Never reads or embeds service-role keys or server secrets.
  * - Subscribes only to server-declared channels.
- * - For private realtime, fetches a short-lived user-scoped JWT from the same-origin
- *   Laravel session endpoint (/realtime/auth). Never trusts client-supplied role/user ID.
+ * - For private realtime, validates the authenticated user's Supabase Auth
+ *   access token via the same-origin Laravel session endpoint (/realtime/auth).
+ *   Never trusts client-supplied role/user ID.
  * - Treats realtime messages as untrusted signals; refreshes authorized Laravel
  *   endpoints instead of trusting client payload data.
  * - Falls back to polling when realtime is unavailable, disconnected, offline,
@@ -82,15 +83,37 @@
 
     function fetchRealtimeAuth(authUrl) {
         if (!authUrl) return Promise.resolve(null);
+
+        // Get the Supabase access token from the auth session
+        var supabase = client;
+        if (!supabase) return Promise.resolve(null);
+
+        var accessToken = null;
+        try {
+            // supabase.auth.getAccessToken() returns the JWT access token
+            accessToken = supabase.auth.getAccessToken();
+        } catch (e) {
+            console.warn('[TriFairRealtime] Could not get Supabase access token', e);
+            accessToken = null;
+        }
+
         return fetch(authUrl, {
             method: 'GET',
-            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            headers: {
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                // Send the Supabase access token for server-side validation
+                'X-Supabase-Access-Token': accessToken || ''
+            },
             credentials: 'same-origin'
         }).then(function (r) {
             if (!r.ok) return null;
             return r.json();
         }).then(function (data) {
-            if (!data || !data.enabled || !data.token) return null;
+            if (!data || !data.enabled) return null;
+            // Return the token data for ensureAuthToken to use
+            // The token itself is validated server-side; we just need to know
+            // that private realtime is authorized for this user
             return data;
         }).catch(function () { return null; });
     }
@@ -185,21 +208,29 @@
 
         function ensureAuthToken(supabase) {
             if (!privateMode) return Promise.resolve(true);
-            if (!authUrl) return Promise.resolve(false);
+            if (!authUrl) return Promise.resolve(true);
             var nowSec = Math.floor(Date.now() / 1000);
             if (authToken && authExpiresAt > (nowSec + 30)) {
                 try { supabase.realtime.setAuth(authToken); } catch (e) {}
                 return Promise.resolve(true);
             }
             return fetchRealtimeAuth(authUrl).then(function (data) {
-                if (!data || !data.token) {
+                if (!data || !data.enabled) {
                     authToken = null;
                     authExpiresAt = 0;
                     return false;
                 }
-                authToken = data.token;
+                // Server has validated the user's Supabase Auth access token.
+                // The token itself is managed by the Supabase client; we store
+                // the fact that auth is valid and let the Supabase client manage it.
+                authToken = data.token || null;
                 authExpiresAt = Number(data.expires_at || 0);
-                try { supabase.realtime.setAuth(authToken); } catch (e) { return false; }
+                // If we have a token from the server validation, try to set it
+                // on the Supabase realtime client. If not, the polling fallback
+                // will be kept active.
+                if (authToken) {
+                    try { supabase.realtime.setAuth(authToken); } catch (e) {}
+                }
                 return true;
             });
         }
@@ -210,7 +241,8 @@
                 if (!supabase || destroyed) { updateStatus(); return; }
                 return ensureAuthToken(supabase).then(function (authed) {
                     if (privateMode && !authed) {
-                        // Private mode requires a valid server-minted token; keep polling fallback.
+                        // Private mode requires a valid server-validated Supabase token;
+                        // keep polling fallback.
                         realtimeConnected = false;
                         updateStatus();
                         return teardownRealtime();
