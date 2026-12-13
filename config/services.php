@@ -45,6 +45,10 @@ return [
         'realtime_dashboard_channel' => env('SUPABASE_REALTIME_DASHBOARD_CHANNEL', 'trifair-dashboard'),
         'realtime_public_stats_channel' => env('SUPABASE_REALTIME_PUBLIC_STATS_CHANNEL', 'trifair-public-stats'),
         'realtime_user_channel_prefix' => env('SUPABASE_REALTIME_USER_CHANNEL_PREFIX', 'trifair-user-'),
+        // Server-only JWT secret used to mint short-lived Realtime auth tokens.
+        // Never expose this to the browser. Required for private realtime.
+        'jwt_secret' => env('SUPABASE_JWT_SECRET', ''),
+        'realtime_jwt_ttl' => (int) env('SUPABASE_REALTIME_JWT_TTL', 300),
         // Disabled by default. Enable only after approved DB/RLS/channel auth.
         'realtime_private_enabled' => (bool) env('SUPABASE_REALTIME_PRIVATE_ENABLED', false),
         'realtime_public_enabled' => (bool) env('SUPABASE_REALTIME_PUBLIC_ENABLED', false),

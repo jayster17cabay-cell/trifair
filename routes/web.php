@@ -18,6 +18,7 @@ use App\Http\Controllers\GeocodeController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PassengerController;
+use App\Http\Controllers\RealtimeController;
 use App\Http\Controllers\TodaSelectionController;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Log;
@@ -335,6 +336,9 @@ Route::middleware(['auth', 'role:superadmin,tfrb_officer,operator_president'])->
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markReadAjax'])->name('notifications.readAjax');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.readAll');
 });
+
+// Authenticated Realtime token (session -> short-lived Supabase JWT). No role/id input.
+Route::middleware(['auth'])->get('/realtime/auth', [RealtimeController::class, 'token'])->name('realtime.auth');
 
 // Known proof paths are additionally checked against the authenticated
 // user's resource ownership. Guest links remain supported for signed email

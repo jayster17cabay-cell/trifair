@@ -162,6 +162,7 @@
     var cfg = window.TriFairRealtimeConfig || {};
     var channels = [];
     if (cfg.privateEnabled && cfg.dashboardChannel) channels.push(cfg.dashboardChannel);
+    if (cfg.privateEnabled && cfg.userId && cfg.userChannelPrefix) channels.push(String(cfg.userChannelPrefix) + String(cfg.userId));
     var statusEl = document.querySelector('[data-realtime-status]');
 
     if (window.TriFairRealtime && typeof window.TriFairRealtime.initRealtime === 'function') {
@@ -173,7 +174,9 @@
             hiddenPollIntervalMs: 30000,
             debounceMs: 700,
             statusEl: statusEl,
-            label: 'dashboard'
+            label: 'dashboard',
+            privateMode: !!cfg.privateEnabled,
+            authUrl: cfg.authUrl || null
         });
     } else {
         setTimeout(poll, 1500);

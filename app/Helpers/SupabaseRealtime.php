@@ -28,6 +28,9 @@ class SupabaseRealtime
             'at' => now()->toIso8601String(),
         ], $payload);
 
+        $publicStatsChannel = (string) config('services.supabase.realtime_public_stats_channel', 'trifair-public-stats');
+        $isPrivate = $channel !== $publicStatsChannel;
+
         try {
             Http::timeout(2)
                 ->withHeaders([
@@ -40,7 +43,7 @@ class SupabaseRealtime
                         'topic' => $channel,
                         'event' => $event,
                         'payload' => $safePayload,
-                        'private' => false,
+                        'private' => $isPrivate,
                     ]],
                 ]);
         } catch (\Throwable $e) {

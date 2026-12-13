@@ -571,7 +571,9 @@
                 hiddenPollIntervalMs: 120000,
                 debounceMs: 700,
                 statusEl: statusEl,
-                label: 'shell'
+                label: 'shell',
+                privateMode: !!cfg.privateEnabled,
+                authUrl: cfg.authUrl || null
             });
         } else {
             setInterval(poll, 30000);
@@ -632,7 +634,9 @@
                 hiddenPollIntervalMs: 120000,
                 debounceMs: 700,
                 statusEl: statusEl,
-                label: 'notifications'
+                label: 'notifications',
+                privateMode: !!cfg.privateEnabled,
+                authUrl: cfg.authUrl || null
             });
         } else {
             setInterval(poll, 30000);

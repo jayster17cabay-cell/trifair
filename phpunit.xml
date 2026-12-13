@@ -29,6 +29,7 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="TRUSTED_PROXIES" value="*"/>
+        <env name="CIPHER" value="AES-256-CBC"/>
     </php>
 </phpunit>
 

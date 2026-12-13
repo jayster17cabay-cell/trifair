@@ -1,301 +1,310 @@
 /**
- * Shared TriFair realtime helper.
+ * Shared TriFair realtime helper (plain browser script).
  *
  * Security rules:
- * - Uses only public Vite env vars (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).
+ * - Uses only public config exposed via meta tags / window.TriFairRealtimeConfig.
  * - Never reads or embeds service-role keys or server secrets.
- * - Subscribes only to server-declared channels (data attributes / options).
- * - Treats realtime messages as untrusted signals; it refreshes authorized
- *   Laravel endpoints instead of trusting client payload data.
+ * - Subscribes only to server-declared channels.
+ * - For private realtime, fetches a short-lived user-scoped JWT from the same-origin
+ *   Laravel session endpoint (/realtime/auth). Never trusts client-supplied role/user ID.
+ * - Treats realtime messages as untrusted signals; refreshes authorized Laravel
+ *   endpoints instead of trusting client payload data.
  * - Falls back to polling when realtime is unavailable, disconnected, offline,
  *   or the tab is hidden.
  */
+(function () {
+    'use strict';
 
-import { createClient } from '@supabase/supabase-js';
+    var client = null;
+    var clientPromise = null;
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || '').trim();
-const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
-
-let client = null;
-
-function hasConfig() {
-    return !!(SUPABASE_URL && SUPABASE_ANON_KEY);
-}
-
-function getClient() {
-    if (!hasConfig()) return null;
-    if (client) return client;
-    client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: {
-            persistSession: false,
-            autoRefreshToken: false,
-            detectSessionInUrl: false,
-        },
-        realtime: {
-            timeout: 20000,
-        },
-    });
-    return client;
-}
-
-function debounce(fn, delay) {
-    let timer = null;
-    return function () {
-        const args = arguments;
-        clearTimeout(timer);
-        timer = setTimeout(function () {
-            fn.apply(null, args);
-        }, delay);
-    };
-}
-
-function nowIso() {
-    return new Date().toISOString();
-}
-
-function setStatus(el, state, text) {
-    if (!el) return;
-    el.dataset.realtimeState = state;
-    el.textContent = text;
-    el.title = text;
-}
-
-function isOnline() {
-    return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
-}
-
-function isVisible() {
-    return typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
-}
-
-/**
- * @param {Object} options
- * @param {string[]} options.channels - server-declared channel names
- * @param {Function} options.onRefresh - called after a realtime signal or poll
- * @param {number} [options.pollIntervalMs] - active polling interval
- * @param {number} [options.hiddenPollIntervalMs] - background polling interval
- * @param {number} [options.debounceMs]
- * @param {HTMLElement|null} [options.statusEl]
- * @param {boolean} [options.realtimeEnabled] - server-declared gate
- * @param {string} [options.label]
- */
-export function initRealtime(options) {
-    const channels = Array.isArray(options.channels) ? options.channels.filter(Boolean) : [];
-    const onRefresh = typeof options.onRefresh === 'function' ? options.onRefresh : function () {};
-    const pollIntervalMs = Number(options.pollIntervalMs || 15000);
-    const hiddenPollIntervalMs = Number(options.hiddenPollIntervalMs || 60000);
-    const debounceMs = Number(options.debounceMs || 600);
-    const statusEl = options.statusEl || null;
-    const label = options.label || 'updates';
-    const realtimeEnabled = options.realtimeEnabled === true && hasConfig() && channels.length > 0;
-
-    let pollTimer = null;
-    let destroyed = false;
-    let realtimeConnected = false;
-    let subscriptions = [];
-    let lastRefreshAt = 0;
-
-    const refreshNow = async function (reason) {
-        if (destroyed) return;
-        const ts = Date.now();
-        // Prevent tight loops from duplicate events.
-        if (ts - lastRefreshAt < 250) return;
-        lastRefreshAt = ts;
-        try {
-            await onRefresh(reason || 'refresh');
-        } catch (e) {
-            // Refresh errors are non-fatal; polling/future signals will retry.
-            console.warn('[TriFairRealtime] refresh failed', e);
-        }
-    };
-
-    const scheduleRefresh = debounce(function (reason) {
-        refreshNow(reason);
-    }, debounceMs);
-
-    function stopPolling() {
-        if (pollTimer) {
-            clearInterval(pollTimer);
-            pollTimer = null;
-        }
+    function readConfig() {
+        var cfg = window.TriFairRealtimeConfig || {};
+        var url = String(cfg.url || '').trim();
+        var anonKey = String(cfg.anonKey || '').trim();
+        return { url: url, anonKey: anonKey, enabled: !!(url && anonKey) };
     }
 
-    function startPolling() {
-        stopPolling();
-        if (destroyed) return;
-        const interval = !isOnline() ? hiddenPollIntervalMs : (isVisible() ? pollIntervalMs : hiddenPollIntervalMs);
-        pollTimer = setInterval(function () {
-            if (destroyed) return;
-            if (!isOnline()) return;
-            // When realtime is connected and tab is visible, keep polling as a
-            // low-frequency safety net; otherwise poll at the active fallback rate.
-            if (realtimeConnected && isVisible()) return;
-            refreshNow('poll');
-        }, interval);
+    function hasConfig() {
+        return readConfig().enabled;
     }
 
-    function updateStatus() {
-        if (!statusEl) return;
-        if (!isOnline()) {
-            setStatus(statusEl, 'offline', 'Offline - waiting to reconnect');
-            return;
-        }
-        if (realtimeConnected) {
-            setStatus(statusEl, 'live', 'Live updates connected');
-            return;
-        }
-        if (realtimeEnabled) {
-            setStatus(statusEl, 'fallback', 'Live reconnecting - polling fallback active');
-            return;
-        }
-        setStatus(statusEl, 'polling', 'Auto-refresh active');
+    function loadClient() {
+        if (client) return Promise.resolve(client);
+        if (clientPromise) return clientPromise;
+        var cfg = readConfig();
+        if (!cfg.enabled) return Promise.resolve(null);
+        clientPromise = import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
+            .then(function (mod) {
+                var createClient = mod.createClient;
+                client = createClient(cfg.url, cfg.anonKey, {
+                    auth: {
+                        persistSession: false,
+                        autoRefreshToken: false,
+                        detectSessionInUrl: false,
+                    },
+                    realtime: { timeout: 20000 },
+                });
+                return client;
+            })
+            .catch(function (err) {
+                console.warn('[TriFairRealtime] Supabase client unavailable, polling fallback only.', err);
+                clientPromise = null;
+                return null;
+            });
+        return clientPromise;
     }
 
-    async function teardownRealtime() {
-        const supabase = getClient();
-        for (const sub of subscriptions) {
+    function debounce(fn, delay) {
+        var timer = null;
+        return function () {
+            var args = arguments;
+            var ctx = this;
+            clearTimeout(timer);
+            timer = setTimeout(function () { fn.apply(ctx, args); }, delay);
+        };
+    }
+
+    function setStatus(el, state, text) {
+        if (!el) return;
+        el.dataset.realtimeState = state;
+        el.textContent = text;
+        el.title = text;
+    }
+
+    function isOnline() {
+        return typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+    }
+
+    function isVisible() {
+        return typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
+    }
+
+    function fetchRealtimeAuth(authUrl) {
+        if (!authUrl) return Promise.resolve(null);
+        return fetch(authUrl, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin'
+        }).then(function (r) {
+            if (!r.ok) return null;
+            return r.json();
+        }).then(function (data) {
+            if (!data || !data.enabled || !data.token) return null;
+            return data;
+        }).catch(function () { return null; });
+    }
+
+    function initRealtime(options) {
+        options = options || {};
+        var channels = Array.isArray(options.channels) ? options.channels.filter(Boolean) : [];
+        var onRefresh = typeof options.onRefresh === 'function' ? options.onRefresh : function () {};
+        var pollIntervalMs = Number(options.pollIntervalMs || 15000);
+        var hiddenPollIntervalMs = Number(options.hiddenPollIntervalMs || 60000);
+        var debounceMs = Number(options.debounceMs || 600);
+        var statusEl = options.statusEl || null;
+        var label = options.label || 'updates';
+        var authUrl = options.authUrl || null;
+        var privateMode = options.privateMode === true;
+        var realtimeEnabled = options.realtimeEnabled === true && hasConfig() && channels.length > 0;
+
+        var pollTimer = null;
+        var destroyed = false;
+        var realtimeConnected = false;
+        var subscriptions = [];
+        var lastRefreshAt = 0;
+        var authToken = null;
+        var authExpiresAt = 0;
+
+        function refreshNow(reason) {
+            if (destroyed) return Promise.resolve();
+            var ts = Date.now();
+            if (ts - lastRefreshAt < 250) return Promise.resolve();
+            lastRefreshAt = ts;
             try {
-                if (supabase && sub) await supabase.removeChannel(sub);
+                return Promise.resolve(onRefresh(reason || 'refresh')).catch(function (e) {
+                    console.warn('[TriFairRealtime] refresh failed', e);
+                });
             } catch (e) {
-                // ignore cleanup errors
+                console.warn('[TriFairRealtime] refresh failed', e);
+                return Promise.resolve();
             }
         }
-        subscriptions = [];
-        realtimeConnected = false;
-        updateStatus();
-    }
 
-    async function setupRealtime() {
-        if (!realtimeEnabled || destroyed) {
-            updateStatus();
-            return;
-        }
-        const supabase = getClient();
-        if (!supabase) {
-            updateStatus();
-            return;
+        var scheduleRefresh = debounce(function (reason) { refreshNow(reason); }, debounceMs);
+
+        function stopPolling() {
+            if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         }
 
-        await teardownRealtime();
+        function startPolling() {
+            stopPolling();
+            if (destroyed) return;
+            var interval = !isOnline() ? hiddenPollIntervalMs : (isVisible() ? pollIntervalMs : hiddenPollIntervalMs);
+            pollTimer = setInterval(function () {
+                if (destroyed || !isOnline()) return;
+                // When realtime is connected and tab is visible, keep polling as
+                // fallback only when disconnected; safety refresh is handled by callers.
+                if (realtimeConnected && isVisible()) return;
+                refreshNow('poll');
+            }, interval);
+        }
 
-        for (const channelName of channels) {
-            const channel = supabase.channel(channelName, {
-                config: { broadcast: { self: false } },
+        function updateStatus() {
+            if (!statusEl) return;
+            if (!isOnline()) {
+                setStatus(statusEl, 'offline', 'Offline - waiting to reconnect');
+                return;
+            }
+            if (realtimeConnected) {
+                setStatus(statusEl, 'live', 'Live updates connected');
+                return;
+            }
+            if (realtimeEnabled) {
+                setStatus(statusEl, 'fallback', 'Live reconnecting - polling fallback active');
+                return;
+            }
+            setStatus(statusEl, 'polling', 'Auto-refresh active');
+        }
+
+        function teardownRealtime() {
+            var supabase = client;
+            var pending = [];
+            for (var i = 0; i < subscriptions.length; i++) {
+                (function (sub) {
+                    if (supabase && sub) {
+                        try { pending.push(supabase.removeChannel(sub)); } catch (e) { /* ignore */ }
+                    }
+                })(subscriptions[i]);
+            }
+            subscriptions = [];
+            realtimeConnected = false;
+            updateStatus();
+            return Promise.all(pending).catch(function () {});
+        }
+
+        function ensureAuthToken(supabase) {
+            if (!privateMode) return Promise.resolve(true);
+            if (!authUrl) return Promise.resolve(false);
+            var nowSec = Math.floor(Date.now() / 1000);
+            if (authToken && authExpiresAt > (nowSec + 30)) {
+                try { supabase.realtime.setAuth(authToken); } catch (e) {}
+                return Promise.resolve(true);
+            }
+            return fetchRealtimeAuth(authUrl).then(function (data) {
+                if (!data || !data.token) {
+                    authToken = null;
+                    authExpiresAt = 0;
+                    return false;
+                }
+                authToken = data.token;
+                authExpiresAt = Number(data.expires_at || 0);
+                try { supabase.realtime.setAuth(authToken); } catch (e) { return false; }
+                return true;
             });
+        }
 
-            // Signal-only broadcast. Payload must not contain private data.
-            channel.on('broadcast', { event: 'refresh' }, function () {
-                scheduleRefresh('realtime-broadcast');
-            });
+        function setupRealtime() {
+            if (!realtimeEnabled || destroyed) { updateStatus(); return Promise.resolve(); }
+            return loadClient().then(function (supabase) {
+                if (!supabase || destroyed) { updateStatus(); return; }
+                return ensureAuthToken(supabase).then(function (authed) {
+                    if (privateMode && !authed) {
+                        // Private mode requires a valid server-minted token; keep polling fallback.
+                        realtimeConnected = false;
+                        updateStatus();
+                        return teardownRealtime();
+                    }
+                    return teardownRealtime().then(function () {
+                        if (destroyed) return;
+                        channels.forEach(function (channelName) {
+                            var channel = supabase.channel(channelName, { config: { broadcast: { self: false } } });
 
-            // Optional postgres_changes support for safe/public tables only.
-            // Private pages should not enable this without approved RLS.
-            if (options.postgresChanges && Array.isArray(options.postgresChanges)) {
-                for (const spec of options.postgresChanges) {
-                    if (!spec || !spec.table) continue;
-                    channel.on('postgres_changes', {
-                        event: spec.event || '*',
-                        schema: spec.schema || 'public',
-                        table: spec.table,
-                        filter: spec.filter || undefined,
-                    }, function () {
-                        scheduleRefresh('realtime-postgres');
+                            channel.on('broadcast', { event: 'refresh' }, function () {
+                                scheduleRefresh('realtime-broadcast');
+                            });
+
+                            if (options.postgresChanges && Array.isArray(options.postgresChanges)) {
+                                options.postgresChanges.forEach(function (spec) {
+                                    if (!spec || !spec.table) return;
+                                    var filter = { event: spec.event || '*', schema: spec.schema || 'public', table: spec.table };
+                                    if (spec.filter) filter.filter = spec.filter;
+                                    channel.on('postgres_changes', filter, function () {
+                                        scheduleRefresh('realtime-postgres');
+                                    });
+                                });
+                            }
+
+                            channel.subscribe(function (status) {
+                                if (destroyed) return;
+                                if (status === 'SUBSCRIBED') {
+                                    realtimeConnected = true;
+                                    updateStatus();
+                                    scheduleRefresh('realtime-subscribed');
+                                    startPolling();
+                                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                                    realtimeConnected = false;
+                                    updateStatus();
+                                    startPolling();
+                                }
+                            });
+
+                            subscriptions.push(channel);
+                        });
                     });
-                }
-            }
-
-            channel.subscribe(function (status) {
-                if (destroyed) return;
-                if (status === 'SUBSCRIBED') {
-                    realtimeConnected = true;
-                    updateStatus();
-                    // Refresh once after (re)connect so missed events are caught.
-                    scheduleRefresh('realtime-subscribed');
-                    startPolling();
-                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-                    realtimeConnected = false;
-                    updateStatus();
-                    startPolling();
-                }
+                });
             });
-
-            subscriptions.push(channel);
         }
-    }
 
-    function handleOnline() {
+        function handleOnline() {
+            updateStatus();
+            startPolling();
+            if (realtimeEnabled) { setupRealtime(); } else { refreshNow('online'); }
+        }
+        function handleOffline() {
+            realtimeConnected = false;
+            updateStatus();
+            startPolling();
+        }
+        function handleVisibility() {
+            startPolling();
+            if (!isVisible() || !isOnline()) return;
+            if (realtimeConnected) { scheduleRefresh('visible'); }
+            else { refreshNow('visible'); if (realtimeEnabled) setupRealtime(); }
+        }
+        function handlePageHide() { destroy(); }
+
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+        document.addEventListener('visibilitychange', handleVisibility);
+        window.addEventListener('pagehide', handlePageHide);
+        window.addEventListener('beforeunload', handlePageHide);
+
+        function destroy() {
+            if (destroyed) return;
+            destroyed = true;
+            stopPolling();
+            window.removeEventListener('online', handleOnline);
+            window.removeEventListener('offline', handleOffline);
+            document.removeEventListener('visibilitychange', handleVisibility);
+            window.removeEventListener('pagehide', handlePageHide);
+            window.removeEventListener('beforeunload', handlePageHide);
+            teardownRealtime();
+        }
+
         updateStatus();
         startPolling();
-        if (realtimeEnabled) {
-            setupRealtime();
-        } else {
-            refreshNow('online');
-        }
+        if (realtimeEnabled) { setupRealtime(); }
+
+        return {
+            refresh: function (reason) { return refreshNow(reason || 'manual'); },
+            destroy: destroy,
+            isRealtimeConnected: function () { return realtimeConnected; }
+        };
     }
 
-    function handleOffline() {
-        realtimeConnected = false;
-        updateStatus();
-        startPolling();
-    }
-
-    function handleVisibility() {
-        startPolling();
-        if (!isVisible()) return;
-        if (!isOnline()) return;
-        if (realtimeConnected) {
-            // Connected: a gentle refresh on return is enough.
-            scheduleRefresh('visible');
-        } else {
-            refreshNow('visible');
-            if (realtimeEnabled) setupRealtime();
-        }
-    }
-
-    function handlePageHide() {
-        destroy();
-    }
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    document.addEventListener('visibilitychange', handleVisibility);
-    window.addEventListener('pagehide', handlePageHide);
-    window.addEventListener('beforeunload', handlePageHide);
-
-    function destroy() {
-        if (destroyed) return;
-        destroyed = true;
-        stopPolling();
-        window.removeEventListener('online', handleOnline);
-        window.removeEventListener('offline', handleOffline);
-        document.removeEventListener('visibilitychange', handleVisibility);
-        window.removeEventListener('pagehide', handlePageHide);
-        window.removeEventListener('beforeunload', handlePageHide);
-        teardownRealtime();
-    }
-
-    // Initial state
-    updateStatus();
-    startPolling();
-    // Initial fetch/poll is owned by the caller (so existing behavior stays intact).
-
-    if (realtimeEnabled) {
-        setupRealtime();
-    }
-
-    return {
-        refresh: function (reason) { return refreshNow(reason || 'manual'); },
-        destroy: destroy,
-        isRealtimeConnected: function () { return realtimeConnected; },
-        getLabel: function () { return label; },
+    window.TriFairRealtime = {
+        initRealtime: initRealtime,
+        realtimeConfigAvailable: hasConfig,
     };
-}
-
-export function realtimeConfigAvailable() {
-    return hasConfig();
-}
-
-window.TriFairRealtime = {
-    initRealtime: initRealtime,
-    realtimeConfigAvailable: realtimeConfigAvailable,
-};
+})();

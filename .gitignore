@@ -20,3 +20,5 @@ yarn-error.log
 /.idea
 /.vscode
 /public/test.txt
+/env.key
+/test-results

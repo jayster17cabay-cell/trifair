@@ -5,6 +5,8 @@
  * - Uses only public config exposed via meta tags / window.TriFairRealtimeConfig.
  * - Never reads or embeds service-role keys or server secrets.
  * - Subscribes only to server-declared channels.
+ * - For private realtime, fetches a short-lived user-scoped JWT from the same-origin
+ *   Laravel session endpoint (/realtime/auth). Never trusts client-supplied role/user ID.
  * - Treats realtime messages as untrusted signals; refreshes authorized Laravel
  *   endpoints instead of trusting client payload data.
  * - Falls back to polling when realtime is unavailable, disconnected, offline,
@@ -68,7 +70,6 @@
         el.dataset.realtimeState = state;
         el.textContent = text;
         el.title = text;
-        el.className = el.className; // keep existing classes
     }
 
     function isOnline() {
@@ -77,6 +78,21 @@
 
     function isVisible() {
         return typeof document === 'undefined' ? true : document.visibilityState !== 'hidden';
+    }
+
+    function fetchRealtimeAuth(authUrl) {
+        if (!authUrl) return Promise.resolve(null);
+        return fetch(authUrl, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin'
+        }).then(function (r) {
+            if (!r.ok) return null;
+            return r.json();
+        }).then(function (data) {
+            if (!data || !data.enabled || !data.token) return null;
+            return data;
+        }).catch(function () { return null; });
     }
 
     function initRealtime(options) {
@@ -88,6 +104,8 @@
         var debounceMs = Number(options.debounceMs || 600);
         var statusEl = options.statusEl || null;
         var label = options.label || 'updates';
+        var authUrl = options.authUrl || null;
+        var privateMode = options.privateMode === true;
         var realtimeEnabled = options.realtimeEnabled === true && hasConfig() && channels.length > 0;
 
         var pollTimer = null;
@@ -95,6 +113,8 @@
         var realtimeConnected = false;
         var subscriptions = [];
         var lastRefreshAt = 0;
+        var authToken = null;
+        var authExpiresAt = 0;
 
         function refreshNow(reason) {
             if (destroyed) return Promise.resolve();
@@ -123,9 +143,8 @@
             var interval = !isOnline() ? hiddenPollIntervalMs : (isVisible() ? pollIntervalMs : hiddenPollIntervalMs);
             pollTimer = setInterval(function () {
                 if (destroyed || !isOnline()) return;
-                // When realtime is connected and tab is visible, keep a low-frequency
-                // safety net only (caller may set pollIntervalMs large). If not
-                // connected, this is the primary fallback.
+                // When realtime is connected and tab is visible, keep polling as
+                // fallback only when disconnected; safety refresh is handled by callers.
                 if (realtimeConnected && isVisible()) return;
                 refreshNow('poll');
             }, interval);
@@ -164,45 +183,74 @@
             return Promise.all(pending).catch(function () {});
         }
 
+        function ensureAuthToken(supabase) {
+            if (!privateMode) return Promise.resolve(true);
+            if (!authUrl) return Promise.resolve(false);
+            var nowSec = Math.floor(Date.now() / 1000);
+            if (authToken && authExpiresAt > (nowSec + 30)) {
+                try { supabase.realtime.setAuth(authToken); } catch (e) {}
+                return Promise.resolve(true);
+            }
+            return fetchRealtimeAuth(authUrl).then(function (data) {
+                if (!data || !data.token) {
+                    authToken = null;
+                    authExpiresAt = 0;
+                    return false;
+                }
+                authToken = data.token;
+                authExpiresAt = Number(data.expires_at || 0);
+                try { supabase.realtime.setAuth(authToken); } catch (e) { return false; }
+                return true;
+            });
+        }
+
         function setupRealtime() {
             if (!realtimeEnabled || destroyed) { updateStatus(); return Promise.resolve(); }
             return loadClient().then(function (supabase) {
                 if (!supabase || destroyed) { updateStatus(); return; }
-                return teardownRealtime().then(function () {
-                    if (destroyed) return;
-                    channels.forEach(function (channelName) {
-                        var channel = supabase.channel(channelName, { config: { broadcast: { self: false } } });
+                return ensureAuthToken(supabase).then(function (authed) {
+                    if (privateMode && !authed) {
+                        // Private mode requires a valid server-minted token; keep polling fallback.
+                        realtimeConnected = false;
+                        updateStatus();
+                        return teardownRealtime();
+                    }
+                    return teardownRealtime().then(function () {
+                        if (destroyed) return;
+                        channels.forEach(function (channelName) {
+                            var channel = supabase.channel(channelName, { config: { broadcast: { self: false } } });
 
-                        channel.on('broadcast', { event: 'refresh' }, function () {
-                            scheduleRefresh('realtime-broadcast');
-                        });
-
-                        if (options.postgresChanges && Array.isArray(options.postgresChanges)) {
-                            options.postgresChanges.forEach(function (spec) {
-                                if (!spec || !spec.table) return;
-                                var filter = { event: spec.event || '*', schema: spec.schema || 'public', table: spec.table };
-                                if (spec.filter) filter.filter = spec.filter;
-                                channel.on('postgres_changes', filter, function () {
-                                    scheduleRefresh('realtime-postgres');
-                                });
+                            channel.on('broadcast', { event: 'refresh' }, function () {
+                                scheduleRefresh('realtime-broadcast');
                             });
-                        }
 
-                        channel.subscribe(function (status) {
-                            if (destroyed) return;
-                            if (status === 'SUBSCRIBED') {
-                                realtimeConnected = true;
-                                updateStatus();
-                                scheduleRefresh('realtime-subscribed');
-                                startPolling();
-                            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-                                realtimeConnected = false;
-                                updateStatus();
-                                startPolling();
+                            if (options.postgresChanges && Array.isArray(options.postgresChanges)) {
+                                options.postgresChanges.forEach(function (spec) {
+                                    if (!spec || !spec.table) return;
+                                    var filter = { event: spec.event || '*', schema: spec.schema || 'public', table: spec.table };
+                                    if (spec.filter) filter.filter = spec.filter;
+                                    channel.on('postgres_changes', filter, function () {
+                                        scheduleRefresh('realtime-postgres');
+                                    });
+                                });
                             }
-                        });
 
-                        subscriptions.push(channel);
+                            channel.subscribe(function (status) {
+                                if (destroyed) return;
+                                if (status === 'SUBSCRIBED') {
+                                    realtimeConnected = true;
+                                    updateStatus();
+                                    scheduleRefresh('realtime-subscribed');
+                                    startPolling();
+                                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+                                    realtimeConnected = false;
+                                    updateStatus();
+                                    startPolling();
+                                }
+                            });
+
+                            subscriptions.push(channel);
+                        });
                     });
                 });
             });
