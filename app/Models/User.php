@@ -319,6 +319,11 @@ class User extends Authenticatable implements MustVerifyEmail
             && !$operator->isSuspendedForToda((int) $todaId);
     }
 
+    public function canViewPassengerIdentity()
+    {
+        return in_array($this->role, ['superadmin', 'tfrb_officer']);
+    }
+
     public function isTfrbOfficerOrSuperadmin()
     {
         return in_array($this->role, ['superadmin', 'tfrb_officer']);

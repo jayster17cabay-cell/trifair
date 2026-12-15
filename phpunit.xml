@@ -2,8 +2,7 @@
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="./vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
-         colors="true"
->
+         colors="true">
     <testsuites>
         <testsuite name="Unit">
             <directory suffix="Test.php">./tests/Unit</directory>
@@ -19,8 +18,10 @@
     </coverage>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_KEY" value="base64:ip47KrWzfapV19tPoK4Qgf63eUh0Le8sAj5IveL0kUQ="/>
         <env name="APP_URL" value="http://localhost"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="CACHE_CONFIG" value="false"/>
         <env name="CACHE_DRIVER" value="array"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
@@ -30,6 +31,8 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="TRUSTED_PROXIES" value="*"/>
         <env name="CIPHER" value="AES-256-CBC"/>
+        <env name="SUPABASE_URL" value="https://test.supabase.local"/>
+        <env name="SUPABASE_ANON_KEY" value="test-anon-key"/>
+        <env name="SUPABASE_SERVICE_ROLE_KEY" value="test-service-role-key"/>
     </php>
 </phpunit>
-

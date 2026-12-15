@@ -22,12 +22,12 @@ class CheckRole
         if ($userRole === 'superadmin') {
             $staffRoles = ['superadmin', 'tfrb_officer'];
             $scopedRoles = ['operator', 'operator_president'];
-            if (array_intersect($roles, $staffRoles) && !array_intersect($roles, $scopedRoles)) {
+            if (array_intersect($roles, $staffRoles) && ! array_intersect($roles, $scopedRoles)) {
                 return $next($request);
             }
         }
 
-        if (!in_array($userRole, $roles)) {
+        if (! in_array($userRole, $roles, true)) {
             abort(403, 'Unauthorized access.');
         }
 

@@ -151,7 +151,18 @@ class PresidentController extends Controller
             abort(403);
         }
 
-        $rating->load(['proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer']);
+        $ratingLoad = ['proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer'];
+
+        // Conditional: presidents (operator_president) must NOT see passenger
+        // identity data; superadmin and tfrb_officer may.
+        $user = Auth::user();
+        if (! $user->canViewPassengerIdentity()) {
+            // Omit passenger/follow-up relations for non-privileged users
+        } else {
+            $ratingLoad[] = 'passengerFollowUps.user';
+        }
+
+        $rating->load($ratingLoad);
 
         return view('president.rating', compact('toda', 'rating'));
     }

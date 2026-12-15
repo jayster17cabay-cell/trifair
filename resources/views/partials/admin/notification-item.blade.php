@@ -14,9 +14,13 @@
     $rating = $notification->rating;
     $operator = $rating ? $rating->operator : null;
     $operatorName = $operator && $operator->user ? $operator->user->name : 'Unknown';
-    $contact = $rating && $rating->passenger_contact
+    // Only show passenger/operator contact for superadmin and tfrb_officer;
+    // TODA presidents must not see any identifying contact information.
+    $showContact = Auth::user() && Auth::user()->canViewPassengerIdentity();
+    $contact = $showContact && ($rating && $rating->passenger_contact
         ? $rating->passenger_contact
-        : ($operator && $operator->user ? $operator->user->phone : null);
+        : ($operator && $operator->user ? $operator->user->phone : null));
+    $displayMessage = $notification->messageFor(Auth::user());
 @endphp
 
 <div class="border-b border-l-[3px] border-slate-100 transition-colors {{ $cfg['border'] }} {{ $notification->is_read ? '' : 'bg-blue-50/40' }}"
@@ -40,7 +44,7 @@
                     <span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.68rem] font-semibold text-navy-600">{{ $rating->reference_number }}</span>
                 @endif
             </div>
-            <p class="truncate text-xs text-slate-500">{{ $notification->message }}</p>
+            <p class="truncate text-xs text-slate-500">{{ $displayMessage }}</p>
         </div>
         <span class="shrink-0 text-xs font-medium text-slate-400">{{ $notification->short_time }}</span>
         <i class="bi bi-chevron-down shrink-0 text-slate-400 transition-transform duration-200" data-notification-chevron></i>
@@ -59,10 +63,10 @@
                         <a href="tel:{{ $contact }}" class="text-sm font-semibold text-navy-600 hover:underline">{{ $contact }}</a>
                     </div>
                 @endif
-                @if ($notification->message)
+                @if ($displayMessage)
                     <div>
                         <div class="tw-stat-label mb-1"><i class="bi bi-card-text mr-1 text-slate-500"></i>Details</div>
-                        <p class="text-sm leading-relaxed text-slate-600">{{ $notification->message }}</p>
+                        <p class="text-sm leading-relaxed text-slate-600">{{ $displayMessage }}</p>
                     </div>
                 @endif
 

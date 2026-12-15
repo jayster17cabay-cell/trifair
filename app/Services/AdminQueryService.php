@@ -182,10 +182,21 @@ class AdminQueryService
                 ->orderByDesc('forwarded_at');
         }
 
-        $complaints = $base->with(['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user', 'forwardedBy', 'routedToPresident'])
+        // Conditional passenger data loading: when a $president is set (TODA president),
+        // do not eager-load passenger identity fields so they are not included in
+        // the paginated response. Staff (superadmin/tfrb_officer) queries keep them.
+        $passengerFollowUps = $president ? null : 'passengerFollowUps.user';
+
+        $with = array_values(array_filter(['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', $passengerFollowUps, 'forwardedBy', 'routedToPresident']));
+
+        $complaints = $base->with($with)
             ->latest()
             ->paginate(20, ['*'], $pageName)
             ->withQueryString();
+
+        if ($president) {
+            $complaints->getCollection()->transform(fn ($rating) => $rating->redactPassengerIdentity());
+        }
 
         return compact('complaints', 'filter', 'ratingFilter', 'search', 'operatorId', 'openCount', 'rejectedCount', 'solvedCount', 'totalCount', 'star1Count', 'star2Count', 'proofsTotal', 'source', 'sourceCounts') + ['presidentMode' => (bool) $president];
     }

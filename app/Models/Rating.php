@@ -527,4 +527,29 @@ class Rating extends Model
     {
         return self::normalizeAddress($value);
     }
+
+    /**
+     * Passenger identity fields that must be hidden from non-privileged users.
+     */
+    public const PASSENGER_IDENTITY_FIELDS = [
+        'passenger_name',
+        'passenger_email',
+        'passenger_contact',
+        'passenger_user_id',
+    ];
+
+    /**
+     * Redact passenger identity fields from the rating's attributes in-place.
+     * Used at controller/service boundaries for president views.
+     */
+    public function redactPassengerIdentity(): self
+    {
+        foreach (self::PASSENGER_IDENTITY_FIELDS as $field) {
+            $this->attributes[$field] = null;
+        }
+        $this->makeHidden(self::PASSENGER_IDENTITY_FIELDS);
+        $this->unsetRelation('passenger');
+
+        return $this;
+    }
 }

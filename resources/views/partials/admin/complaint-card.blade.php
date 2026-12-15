@@ -74,6 +74,8 @@
     // escalations, direct-to-TFRB complaints and cases still with a
     // president; the president queue only ever shows its own cases (plus
     // the ones it already forwarded).
+    // TODA presidents/operators must not see passenger identity fields.
+    $canViewPassenger = Auth::user() && Auth::user()->canViewPassengerIdentity();
     $sourceBadge = null;
     if ($isForwarded) {
         $sourceBadge = [
@@ -204,6 +206,7 @@
                         <p class="mt-1.5 rounded-lg border border-slate-100 bg-white px-3 py-2.5 text-sm leading-relaxed text-slate-600">"{{ $rating->complaint_details }}"</p>
                     @endif
                 </div>
+                @if ($canViewPassenger)
                 <div>
                     <div class="tw-stat-label mb-1.5"><i class="bi bi-person mr-1 text-violet-500"></i>Passenger information</div>
                     <div class="rounded-lg border border-violet-100 bg-violet-50/50 px-3 py-2.5">
@@ -218,6 +221,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
             </div>
 
             <div class="space-y-4">

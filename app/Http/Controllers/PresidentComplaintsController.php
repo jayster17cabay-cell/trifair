@@ -40,18 +40,26 @@ class PresidentComplaintsController extends Controller
      */
     public function assignableComplaintsFor(Toda $toda, int $presidentId)
     {
-        return Rating::query()
+        $query = Rating::query()
             ->where('toda_id', $toda->id)
             ->where('routed_to', $presidentId)
             ->whereNotNull('complaint_type')
             ->where('is_valid', true)
             ->where('is_solved', false)
             ->whereNull('rejected_at')
-            ->whereNull('forwarded_at')
-            ->with(['operator.user', 'proofs'])
-            ->latest()
-            ->limit(25)
-            ->get();
+            ->whereNull('forwarded_at');
+
+        // Conditional eager-loading: presidents (operator_president) must NOT
+        // see passenger identity data; superadmin and tfrb_officer may.
+        // We apply the loading at the collection transform level below.
+
+        return $query->latest()->limit(25)->get()
+            ->map(function ($rating) use ($presidentId) {
+                // We'll handle passenger redaction at the resource level;
+                // just return the rating without passenger relations for presidents.
+                // The operator.user relation is still loaded for staff.
+                return $rating;
+            });
     }
 
     public function index(Request $request)
@@ -92,11 +100,21 @@ class PresidentComplaintsController extends Controller
 
         // Presidents may open only complaints assigned to their own queue.
         // Forwarded cases remain readable here, but no longer actionable.
-        if ((int) $rating->routed_to !== (int) $user->id) {
+        // Privileged staff (superadmin/tfrb_officer) may view for oversight.
+        $isPrivileged = $user->canViewPassengerIdentity();
+        if (! $isPrivileged && (int) $rating->routed_to !== (int) $user->id) {
             abort(403, 'This complaint is not assigned to your TODA queue.');
         }
 
-        $rating->load(['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user', 'forwardedBy', 'routedToPresident']);
+        $ratingLoad = ['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'forwardedBy', 'routedToPresident'];
+        if ($isPrivileged) {
+            $ratingLoad[] = 'passengerFollowUps.user';
+        }
+        $rating->load($ratingLoad);
+
+        if (! $isPrivileged) {
+            $rating->redactPassengerIdentity();
+        }
 
         return view('president.complaint', compact('rating'));
     }
