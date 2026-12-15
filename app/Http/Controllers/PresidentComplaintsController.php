@@ -106,17 +106,20 @@ class PresidentComplaintsController extends Controller
             abort(403, 'This complaint is not assigned to your TODA queue.');
         }
 
-        $ratingLoad = ['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'forwardedBy', 'routedToPresident'];
-        if ($isPrivileged) {
-            $ratingLoad[] = 'passengerFollowUps.user';
-        }
+        $ratingLoad = ['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'forwardedBy', 'routedToPresident', 'passengerFollowUps.user'];
         $rating->load($ratingLoad);
 
         if (! $isPrivileged) {
             $rating->redactPassengerIdentity();
         }
 
-        return view('president.complaint', compact('rating'));
+        $rating->sanitizeConversationFor((string) $user->role);
+        $visibleOperatorResponse = $rating->visibleOperatorResponse;
+        $visiblePassengerFollowUps = $rating->visiblePassengerFollowUps;
+        $visibleInternalMessages = $rating->visibleInternalMessages;
+        $visibleOperatorProofs = $rating->relationLoaded('operatorProofs') ? $rating->operatorProofs : collect();
+
+        return view('president.complaint', compact('rating', 'visibleOperatorResponse', 'visiblePassengerFollowUps', 'visibleInternalMessages', 'visibleOperatorProofs'));
     }
 
     public function markReviewed(Rating $rating)

@@ -11,6 +11,7 @@ use App\Models\Toda;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -182,21 +183,24 @@ class AdminQueryService
                 ->orderByDesc('forwarded_at');
         }
 
-        // Conditional passenger data loading: when a $president is set (TODA president),
-        // do not eager-load passenger identity fields so they are not included in
-        // the paginated response. Staff (superadmin/tfrb_officer) queries keep them.
-        $passengerFollowUps = $president ? null : 'passengerFollowUps.user';
-
-        $with = array_values(array_filter(['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', $passengerFollowUps, 'forwardedBy', 'routedToPresident']));
+        // Load conversation relations for server-side role filtering. We always
+        // load them here and then sanitize per viewer so Blade never lazy-loads
+        // hidden data.
+        $with = ['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user', 'forwardedBy', 'routedToPresident'];
 
         $complaints = $base->with($with)
             ->latest()
             ->paginate(20, ['*'], $pageName)
             ->withQueryString();
 
-        if ($president) {
-            $complaints->getCollection()->transform(fn ($rating) => $rating->redactPassengerIdentity());
-        }
+        $viewerRole = $president ? (string) $president->role : (string) (Auth::user()->role ?? '');
+        $complaints->getCollection()->transform(function ($rating) use ($viewerRole, $president) {
+            if ($president) {
+                $rating->redactPassengerIdentity();
+            }
+            $rating->sanitizeConversationFor($viewerRole);
+            return $rating;
+        });
 
         return compact('complaints', 'filter', 'ratingFilter', 'search', 'operatorId', 'openCount', 'rejectedCount', 'solvedCount', 'totalCount', 'star1Count', 'star2Count', 'proofsTotal', 'source', 'sourceCounts') + ['presidentMode' => (bool) $president];
     }

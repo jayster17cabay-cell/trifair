@@ -271,7 +271,13 @@ class SuperadminController extends Controller
     {
         $rating->load(['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user', 'forwardedBy', 'routedToPresident']);
 
-        return view('superadmin.complaint', compact('rating'));
+        $rating->sanitizeConversationFor((string) Auth::user()->role);
+        $visibleOperatorResponse = $rating->visibleOperatorResponse;
+        $visiblePassengerFollowUps = $rating->visiblePassengerFollowUps;
+        $visibleInternalMessages = $rating->visibleInternalMessages;
+        $visibleOperatorProofs = $rating->relationLoaded('operatorProofs') ? $rating->operatorProofs : collect();
+
+        return view('superadmin.complaint', compact('rating', 'visibleOperatorResponse', 'visiblePassengerFollowUps', 'visibleInternalMessages', 'visibleOperatorProofs'));
     }
 
     /**

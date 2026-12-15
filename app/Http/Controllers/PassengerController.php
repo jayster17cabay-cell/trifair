@@ -43,7 +43,7 @@ class PassengerController extends Controller
         $activeStatus = in_array($tab, $statusFilters, true) ? $tab : null;
 
         $query = (clone $base)
-            ->with(['operator.user', 'response', 'proofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user']);
+            ->with(['operator.user', 'proofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user']);
 
         if ($activeStatus === 'open') {
             $query->where('is_solved', false)->whereNull('rejected_at');
@@ -68,6 +68,10 @@ class PassengerController extends Controller
         )->orderByDesc('created_at');
 
         $complaints = $query->paginate(15)->withQueryString();
+        $complaints->getCollection()->transform(function ($rating) {
+            $rating->sanitizeConversationFor('passenger');
+            return $rating;
+        });
 
         $notifications = Notification::where('user_id', $user->id)
             // Show both violation updates and complaint status updates. A
@@ -109,9 +113,24 @@ class PassengerController extends Controller
         abort_unless((int) $rating->passenger_user_id === (int) $request->user()->id, 404);
         abort_unless($rating->complaint_type !== null, 404);
 
-        $rating->load(['operator.user', 'response', 'proofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user']);
+        $rating->load([
+            'operator.user',
+            'proofs',
+            'resolutionProofs',
+            'passengerFollowUps.user',
+        ]);
 
-        return view('passenger.complaint', compact('rating'));
+        $rating->sanitizeConversationFor('passenger');
+        $visibleOperatorResponse = $rating->visibleOperatorResponse;
+        $visiblePassengerFollowUps = $rating->visiblePassengerFollowUps;
+        $visibleInternalMessages = $rating->visibleInternalMessages;
+
+        return view('passenger.complaint', compact(
+            'rating',
+            'visibleOperatorResponse',
+            'visiblePassengerFollowUps',
+            'visibleInternalMessages'
+        ));
     }
 
     /**

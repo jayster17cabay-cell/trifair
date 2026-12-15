@@ -218,7 +218,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isOperatorPresident()
     {
-        return $this->role === 'operator_president';
+        return in_array($this->role, ['operator_president', 'toda_president'], true);
     }
 
     public function isPassenger()

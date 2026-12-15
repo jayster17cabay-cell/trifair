@@ -60,9 +60,10 @@
                 <span class="inline-flex items-center gap-1 rounded-md border border-amber-100 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
                     <i class="bi bi-exclamation-triangle"></i>{{ $rating->complaint_type }}
                 </span>
-                @if ($rating->passengerFollowUps->count() > 0)
+                @php $visiblePassengerFollowUps = $visiblePassengerFollowUps ?? ($rating->visiblePassengerFollowUps ?? collect()); $visibleOperatorResponse = $visibleOperatorResponse ?? ($rating->visibleOperatorResponse ?? null); $visibleInternalMessages = $visibleInternalMessages ?? ($rating->visibleInternalMessages ?? collect()); @endphp
+        @if ($visiblePassengerFollowUps->count() > 0)
                     <span class="inline-flex items-center gap-1 rounded-md border border-violet-100 bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700">
-                        <i class="bi bi-chat-left-text"></i>{{ $rating->passengerFollowUps->count() }} message{{ $rating->passengerFollowUps->count() > 1 ? 's' : '' }}
+                        <i class="bi bi-chat-left-text"></i>{{ $visiblePassengerFollowUps->count() }} message{{ $visiblePassengerFollowUps->count() > 1 ? 's' : '' }}
                     </span>
                 @endif
             </div>
@@ -100,13 +101,13 @@
             </div>
         @endif
 
-        @if ($rating->response)
+        @if ($visibleOperatorResponse)
             <div class="mt-3 rounded-xl bg-navy-600/10 px-4 py-3">
                 <div class="mb-1 flex items-center gap-1.5">
                     <i class="bi bi-reply-fill text-navy-600"></i>
                     <span class="text-[0.7rem] font-bold uppercase tracking-widest text-navy-600">Operator's response</span>
                 </div>
-                <p class="mb-0 text-sm text-slate-700">{{ $rating->response->message }}</p>
+                <p class="mb-0 text-sm text-slate-700">{{ $visibleOperatorResponse->message }}</p>
             </div>
         @elseif (!$rating->is_solved && !$rating->rejected_at)
             <p class="mt-3 text-xs text-slate-400"><i class="bi bi-hourglass mr-1"></i>No response from the operator yet.</p>
@@ -173,7 +174,7 @@
 
         {{-- Chat with the TFRB/superadmin on this complaint — the thread stays
              readable after solving, but the composer is withdrawn. --}}
-        @if (($rating->is_solved || $rating->rejected_at) && $rating->passengerFollowUps->isEmpty() && !$standalone)
+        @if (($rating->is_solved || $rating->rejected_at) && $visiblePassengerFollowUps->isEmpty() && $visibleInternalMessages->isEmpty() && !$standalone)
             <p class="mt-3 flex items-center gap-1.5 text-xs text-slate-400">
                 <i class="bi bi-check2-all text-emerald-500"></i>
                 This complaint has been resolved — you can no longer follow up.
@@ -185,6 +186,9 @@
                 'composerAction' => route('passenger.complaints.followUp', $rating),
                 'chatOpen' => $standalone || $detailsOpen,
                 'standalone' => $standalone,
+                'visibleOperatorResponse' => $visibleOperatorResponse,
+                'visiblePassengerFollowUps' => $visiblePassengerFollowUps,
+                'visibleInternalMessages' => $visibleInternalMessages,
             ])
         @endif
     </div>

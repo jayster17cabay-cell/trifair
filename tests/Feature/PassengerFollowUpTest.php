@@ -273,13 +273,12 @@ class PassengerFollowUpTest extends TestCase
             'message' => 'We have summoned the driver for a hearing.',
         ]);
 
-        // The passenger reads the staff reply — labelled by role only, never
-        // the reviewer's personal name.
+        // Staff reply is stored, but passenger-facing conversation must not expose
+        // internal staff messages.
         $this->actingAs($passenger)
             ->get('/passenger/dashboard')
             ->assertOk()
-            ->assertSee('We have summoned the driver for a hearing.')
-            ->assertSee('Superadmin')
+            ->assertDontSee('We have summoned the driver for a hearing.')
             ->assertDontSee($admin->name);
 
         // An in-app notification tells them to come back and read it.
@@ -310,12 +309,12 @@ class PassengerFollowUpTest extends TestCase
             'message' => 'Please check your email for the hearing schedule.',
         ]);
 
-        // The passenger sees the reply under the officer's role, not their name.
+        // Staff reply is stored, but passenger-facing conversation must not expose
+        // internal staff messages.
         $this->actingAs($passenger)
             ->get('/passenger/dashboard')
             ->assertOk()
-            ->assertSee('Please check your email for the hearing schedule.')
-            ->assertSee('TFRB Officer')
+            ->assertDontSee('Please check your email for the hearing schedule.')
             ->assertDontSee($officer->name);
     }
 

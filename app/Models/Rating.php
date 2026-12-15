@@ -552,4 +552,84 @@ class Rating extends Model
 
         return $this;
     }
+
+    /**
+     * Server-side role-based filtering of conversation data.
+     *
+     * Controls which hidden relationships/attributes are active based on the
+     * viewer's role. The caller is responsible for ensuring the correct
+     * relationships have been loaded before calling this method.
+     *
+     * @param string $role One of: 'passenger', 'operator', 'superadmin',
+     *                     'tfrb_officer', 'operator_president', 'toda_president'
+     */
+    public function sanitizeConversationFor(string $role): self
+    {
+        $safe = $this->conversationDataFor($role);
+
+        // Prevent lazy-loading by replacing relations with authorized values.
+        $this->setRelation('response', $safe['visibleOperatorResponse']);
+        $this->setRelation('operatorProofs', $role === 'passenger' ? collect() : ($this->relationLoaded('operatorProofs') ? $this->operatorProofs : collect()));
+        $this->setRelation('passengerFollowUps', $safe['visiblePassengerFollowUps']
+            ->concat($safe['visibleInternalMessages'])
+            ->sortBy('created_at')
+            ->values());
+
+        // Keep JSON protection as defense in depth.
+        $hidden = [];
+        if ($safe['visibleOperatorResponse'] === null) {
+            $hidden[] = 'response';
+            $hidden[] = 'operatorProofs';
+        }
+        // Hide follow-ups from JSON for roles that must not see them.
+        if ($safe['visiblePassengerFollowUps']->isEmpty() && $safe['visibleInternalMessages']->isEmpty()) {
+            $hidden[] = 'passengerFollowUps';
+        }
+        if (!empty($hidden)) {
+            $this->makeHidden($hidden);
+        }
+
+        // Expose explicit role-safe variables for views.
+        $this->visibleOperatorResponse = $safe['visibleOperatorResponse'];
+        $this->visiblePassengerFollowUps = $safe['visiblePassengerFollowUps'];
+        $this->visibleInternalMessages = $safe['visibleInternalMessages'];
+
+        return $this;
+    }
+
+    /**
+     * Compute role-safe conversation view data without lazy-loading relations.
+     *
+     * @return array{visibleOperatorResponse: mixed, visiblePassengerFollowUps: \Illuminate\Support\Collection, visibleInternalMessages: \Illuminate\Support\Collection}
+     */
+    public function conversationDataFor(string $role): array
+    {
+        $isPassenger = $role === 'passenger';
+        $isOperator = $role === 'operator';
+        $isPrivileged = in_array($role, ['superadmin', 'tfrb_officer', 'operator_president', 'toda_president'], true);
+
+        $response = null;
+        $passengerFollowUps = collect();
+        $internalMessages = collect();
+
+        $allFollowUps = $this->relationLoaded('passengerFollowUps')
+            ? $this->passengerFollowUps->values()
+            : collect();
+
+        if ($isPassenger) {
+            $passengerFollowUps = $allFollowUps->filter(fn ($f) => !$f->isFromStaff())->values();
+        } elseif ($isOperator) {
+            $response = $this->relationLoaded('response') ? $this->response : null;
+        } elseif ($isPrivileged) {
+            $response = $this->relationLoaded('response') ? $this->response : null;
+            $passengerFollowUps = $allFollowUps->filter(fn ($f) => !$f->isFromStaff())->values();
+            $internalMessages = $allFollowUps->filter(fn ($f) => $f->isFromStaff())->values();
+        }
+
+        return [
+            'visibleOperatorResponse' => $response,
+            'visiblePassengerFollowUps' => $passengerFollowUps,
+            'visibleInternalMessages' => $internalMessages,
+        ];
+    }
 }
