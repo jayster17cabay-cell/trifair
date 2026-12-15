@@ -11,6 +11,7 @@ use App\Models\Toda;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -182,10 +183,24 @@ class AdminQueryService
                 ->orderByDesc('forwarded_at');
         }
 
-        $complaints = $base->with(['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user', 'forwardedBy', 'routedToPresident'])
+        // Load conversation relations for server-side role filtering. We always
+        // load them here and then sanitize per viewer so Blade never lazy-loads
+        // hidden data.
+        $with = ['operator.user', 'proofs', 'response', 'operatorProofs', 'resolutionProofs', 'reviewer', 'passengerFollowUps.user', 'forwardedBy', 'routedToPresident'];
+
+        $complaints = $base->with($with)
             ->latest()
             ->paginate(20, ['*'], $pageName)
             ->withQueryString();
+
+        $viewerRole = $president ? (string) $president->role : (string) (Auth::user()->role ?? '');
+        $complaints->getCollection()->transform(function ($rating) use ($viewerRole, $president) {
+            if ($president) {
+                $rating->redactPassengerIdentity();
+            }
+            $rating->sanitizeConversationFor($viewerRole);
+            return $rating;
+        });
 
         return compact('complaints', 'filter', 'ratingFilter', 'search', 'operatorId', 'openCount', 'rejectedCount', 'solvedCount', 'totalCount', 'star1Count', 'star2Count', 'proofsTotal', 'source', 'sourceCounts') + ['presidentMode' => (bool) $president];
     }

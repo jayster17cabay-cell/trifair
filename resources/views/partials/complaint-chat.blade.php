@@ -11,7 +11,9 @@
     is solved the composer is gone for both sides.
 --}}
 @php
-    $thread = $rating->passengerFollowUps;
+    $visiblePassengerFollowUps = $visiblePassengerFollowUps ?? ($rating->visiblePassengerFollowUps ?? collect());
+    $visibleInternalMessages = $visibleInternalMessages ?? ($rating->visibleInternalMessages ?? collect());
+    $thread = $visiblePassengerFollowUps->concat($visibleInternalMessages)->sortBy('created_at')->values();
     $isStaffView = $viewSide === 'staff';
         $isResolved = $rating->is_solved || (bool) $rating->rejected_at;
     $canChat = !$isResolved && !($readOnly ?? false);

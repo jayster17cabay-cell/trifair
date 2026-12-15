@@ -218,7 +218,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function isOperatorPresident()
     {
-        return $this->role === 'operator_president';
+        return in_array($this->role, ['operator_president', 'toda_president'], true);
     }
 
     public function isPassenger()
@@ -317,6 +317,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
         return !$operator->isSuspendedForToda(null)
             && !$operator->isSuspendedForToda((int) $todaId);
+    }
+
+    public function canViewPassengerIdentity()
+    {
+        return in_array($this->role, ['superadmin', 'tfrb_officer']);
     }
 
     public function isTfrbOfficerOrSuperadmin()

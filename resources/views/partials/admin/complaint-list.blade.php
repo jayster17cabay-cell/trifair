@@ -189,7 +189,7 @@
 @endphp
 
 @forelse ($complaints as $rating)
-    @include('partials.admin.complaint-card', ['rating' => $rating, 'routePrefix' => $routePrefix, 'actor' => $actor, 'readOnly' => $readOnly ?? false])
+    @include('partials.admin.complaint-card', ['rating' => $rating, 'routePrefix' => $routePrefix, 'actor' => $actor, 'readOnly' => $readOnly ?? false, 'visibleOperatorResponse' => $rating->visibleOperatorResponse ?? null, 'visiblePassengerFollowUps' => $rating->visiblePassengerFollowUps ?? collect(), 'visibleInternalMessages' => $rating->visibleInternalMessages ?? collect(), 'visibleOperatorProofs' => (($rating->visibleOperatorResponse ?? null) && $rating->relationLoaded('operatorProofs')) ? $rating->operatorProofs : collect()])
 @empty
     <div class="tw-empty py-16">
         <div class="tw-empty-icon"><i class="bi bi-check-circle text-emerald-500"></i></div>

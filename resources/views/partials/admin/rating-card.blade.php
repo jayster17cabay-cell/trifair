@@ -82,6 +82,10 @@
                     </div>
                 @endif
 
+                @php
+                    $canViewPassenger = Auth::user() && Auth::user()->canViewPassengerIdentity();
+                @endphp
+                @if ($canViewPassenger)
                 <div>
                     <div class="tw-stat-label mb-1"><i class="bi bi-person mr-1 text-violet-500"></i>Passenger</div>
                     <div class="text-sm text-slate-700">
@@ -89,8 +93,12 @@
                         @if ($rating->passenger_contact)
                             &middot; <a href="tel:{{ $rating->passenger_contact }}" class="font-semibold text-navy-600 hover:underline">{{ $rating->passenger_contact }}</a>
                         @endif
+                        @if ($rating->passenger_email)
+                            &middot; <a href="mailto:{{ $rating->passenger_email }}" class="font-semibold text-navy-600 hover:underline">{{ $rating->passenger_email }}</a>
+                        @endif
                     </div>
                 </div>
+                @endif
             </div>
 
             <div class="space-y-4">

@@ -20,6 +20,10 @@
         'actor' => 'staff',
         'readOnly' => false,
         'standalone' => true,
+        'visibleOperatorResponse' => $visibleOperatorResponse,
+        'visiblePassengerFollowUps' => $visiblePassengerFollowUps,
+        'visibleInternalMessages' => $visibleInternalMessages,
+        'visibleOperatorProofs' => $visibleOperatorProofs,
     ])
 
     @include('partials.admin.complaint-resolution-modal')

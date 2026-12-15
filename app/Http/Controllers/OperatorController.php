@@ -215,9 +215,15 @@ class OperatorController extends Controller
             abort(403);
         }
 
-        $rating->load(['proofs', 'response', 'operatorProofs', 'reviewer']);
+        $rating->load(['proofs', 'response', 'operatorProofs', 'reviewer', 'passengerFollowUps.user']);
 
-        return view('operator.rating', compact('operator', 'rating'));
+        $rating->sanitizeConversationFor('operator');
+        $visibleOperatorResponse = $rating->visibleOperatorResponse;
+        $visiblePassengerFollowUps = $rating->visiblePassengerFollowUps;
+        $visibleInternalMessages = $rating->visibleInternalMessages;
+        $visibleOperatorProofs = $rating->relationLoaded('operatorProofs') ? $rating->operatorProofs : collect();
+
+        return view('operator.rating', compact('operator', 'rating', 'visibleOperatorResponse', 'visiblePassengerFollowUps', 'visibleInternalMessages', 'visibleOperatorProofs'));
     }
 
     public function respond(Request $request, Rating $rating)

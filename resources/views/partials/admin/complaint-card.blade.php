@@ -74,6 +74,12 @@
     // escalations, direct-to-TFRB complaints and cases still with a
     // president; the president queue only ever shows its own cases (plus
     // the ones it already forwarded).
+    // TODA presidents/operators must not see passenger identity fields.
+    $canViewPassenger = Auth::user() && Auth::user()->canViewPassengerIdentity();
+    $visibleOperatorResponse = $visibleOperatorResponse ?? ($rating->visibleOperatorResponse ?? null);
+    $visiblePassengerFollowUps = $visiblePassengerFollowUps ?? ($rating->visiblePassengerFollowUps ?? collect());
+    $visibleInternalMessages = $visibleInternalMessages ?? ($rating->visibleInternalMessages ?? collect());
+    $visibleOperatorProofs = $visibleOperatorProofs ?? (($visibleOperatorResponse && $rating->relationLoaded('operatorProofs')) ? $rating->operatorProofs : collect());
     $sourceBadge = null;
     if ($isForwarded) {
         $sourceBadge = [
@@ -133,9 +139,9 @@
                         <span class="sm:hidden">{{ $sourceBadge['short'] }}</span>
                     </span>
                 @endif
-                @if ($rating->passengerFollowUps->count() > 0)
+                @if ($visiblePassengerFollowUps->count() > 0)
                     <span class="inline-flex items-center gap-1 rounded-md border border-violet-100 bg-violet-50 px-2 py-0.5 text-[10px] font-semibold text-violet-700" title="Passenger follow-up">
-                        <i class="bi bi-chat-left-text"></i>{{ $rating->passengerFollowUps->count() }} follow-up{{ $rating->passengerFollowUps->count() > 1 ? 's' : '' }}
+                        <i class="bi bi-chat-left-text"></i>{{ $visiblePassengerFollowUps->count() }} follow-up{{ $visiblePassengerFollowUps->count() > 1 ? 's' : '' }}
                     </span>
                 @endif
                 @if ($appeals->isNotEmpty())
@@ -204,6 +210,7 @@
                         <p class="mt-1.5 rounded-lg border border-slate-100 bg-white px-3 py-2.5 text-sm leading-relaxed text-slate-600">"{{ $rating->complaint_details }}"</p>
                     @endif
                 </div>
+                @if ($canViewPassenger)
                 <div>
                     <div class="tw-stat-label mb-1.5"><i class="bi bi-person mr-1 text-violet-500"></i>Passenger information</div>
                     <div class="rounded-lg border border-violet-100 bg-violet-50/50 px-3 py-2.5">
@@ -218,6 +225,7 @@
                         </div>
                     </div>
                 </div>
+                @endif
             </div>
 
             <div class="space-y-4">
@@ -262,19 +270,19 @@
             </div>
         </div>
 
-        @if ($rating->response)
+        @if ($visibleOperatorResponse)
             <div class="mx-4 mb-4 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 sm:mx-5">
                 <div class="mb-1.5 flex flex-wrap items-center gap-1.5">
                     <i class="bi bi-reply-fill text-navy-600"></i>
                     <span class="text-[0.7rem] font-bold uppercase tracking-widest text-navy-600">Operator's Response</span>
-                    <span class="ml-auto text-xs text-slate-500">{{ $rating->response->created_at->diffForHumans() }}</span>
+                    <span class="ml-auto text-xs text-slate-500">{{ $visibleOperatorResponse->created_at->diffForHumans() }}</span>
                 </div>
-                <p class="mb-0 text-sm leading-relaxed text-slate-700">{{ $rating->response->message }}</p>
-                @if ($rating->operatorProofs->count() > 0)
+                <p class="mb-0 text-sm leading-relaxed text-slate-700">{{ $visibleOperatorResponse->message }}</p>
+                @if ($visibleOperatorProofs->count() > 0)
                     <div class="mt-2.5 border-t border-navy-600/10 pt-2">
                         <small class="text-[0.65rem] font-bold uppercase tracking-widest text-navy-600"><i class="bi bi-paperclip mr-1"></i>Attached Proof</small>
                         <div class="mt-1.5 flex flex-wrap gap-2">
-                            @foreach ($rating->operatorProofs as $proof)
+                            @foreach ($visibleOperatorProofs as $proof)
                                 <a href="{{ URL::signedRoute('storage.serve', ['path' => $proof->file_path]) }}"
                                    class="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-600 transition hover:border-navy-300 hover:bg-navy-50">
                                     <i class="bi bi-{{ str_contains($proof->file_type ?? '', 'image') ? 'image' : 'file-earmark' }}"></i>
@@ -291,7 +299,7 @@
              staff/president updates, with a composer only for whoever may act
              on the complaint. --}}
         <div class="mx-4 mb-4 sm:mx-5">
-            @if ($canAct || ($readOnly ?? false))
+            @if ($canAct || ($readOnly ?? false) || Auth::user()?->isOperatorPresident() || in_array((string) (Auth::user()?->role ?? ''), ['superadmin', 'tfrb_officer', 'operator_president', 'toda_president'], true))
                 @include('partials.complaint-chat', [
                     'rating' => $rating,
                     'viewSide' => 'staff',
@@ -301,7 +309,10 @@
                     // already written, especially after an appeal, so the
                     // full TODA/passenger history is not hidden in a second
                     // collapsed control.
-                    'chatOpen' => $rating->passengerFollowUps->isNotEmpty(),
+                    'chatOpen' => $visiblePassengerFollowUps->isNotEmpty() || $visibleInternalMessages->isNotEmpty(),
+                    'visibleOperatorResponse' => $visibleOperatorResponse,
+                    'visiblePassengerFollowUps' => $visiblePassengerFollowUps,
+                    'visibleInternalMessages' => $visibleInternalMessages,
                 ])
             @endif
         </div>
@@ -361,7 +372,7 @@
         @endif
 
         <div class="flex flex-col gap-2 border-t border-slate-100 bg-white/80 px-4 py-3 sm:px-5">
-            @if ($rating->response)
+            @if ($visibleOperatorResponse)
                 <span class="text-xs font-medium text-emerald-600"><i class="bi bi-check2-all mr-1"></i>Operator responded</span>
             @elseif (!$rating->is_solved && !$rating->rejected_at)
                 <span class="text-xs font-medium text-slate-400"><i class="bi bi-hourglass mr-1"></i>No response yet</span>

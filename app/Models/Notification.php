@@ -103,4 +103,26 @@ class Notification extends Model
 
         return $this->created_at->format('M j');
     }
+
+    /**
+     * Render the notification message for a given user, redacting passenger
+     * identity data for non-privileged users (toda_president / operator).
+     */
+    public function messageFor(?User $user): string
+    {
+        $message = (string) $this->message;
+
+        // Strip legacy "Contact: {passenger_email}" tail that was embedded in
+        // some notification messages; sanitize it away so it doesn't appear
+        // as trailing contact info in HTML/JSON responses.
+        $message = preg_replace('/\s*Contact:\s*\S+.*/i', '', $message) ?? $message;
+
+        // Redact email and phone number for non-privileged users.
+        if (! $user?->canViewPassengerIdentity()) {
+            $message = preg_replace('/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', '[redacted-email]', $message) ?? $message;
+            $message = preg_replace('/\+?\d[\d\s\-()]{7,}\d/', '[redacted-contact]', $message) ?? $message;
+        }
+
+        return trim($message);
+    }
 }

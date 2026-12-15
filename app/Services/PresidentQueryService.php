@@ -195,7 +195,8 @@ class PresidentQueryService
             ->with('response')
             ->latest()
             ->take($limit)
-            ->get();
+            ->get()
+            ->each(fn (Rating $rating) => $rating->redactPassengerIdentity());
     }
 
     /**
@@ -217,11 +218,15 @@ class PresidentQueryService
             $query->where('rating', '<=', 2)->whereDoesntHave('response');
         }
 
-        return $query
+        $paginator = $query
             ->with(['proofs', 'response', 'operatorProofs'])
             ->latest()
             ->paginate(10)
             ->withQueryString();
+
+        $paginator->getCollection()->transform(fn (Rating $rating) => $rating->redactPassengerIdentity());
+
+        return $paginator;
     }
 
     /**
@@ -362,12 +367,16 @@ class PresidentQueryService
                 abort(403);
             }
         }
-        return $member->ratings()
+        $paginator = $member->ratings()
             ->where('toda_id', $toda->id)
             ->isValid()
             ->with('response', 'proofs')
             ->latest()
             ->paginate(10);
+
+        $paginator->getCollection()->transform(fn (Rating $rating) => $rating->redactPassengerIdentity());
+
+        return $paginator;
     }
 
     /**

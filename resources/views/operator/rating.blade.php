@@ -83,15 +83,15 @@
 
         @if ($rating->rating <= 2)
             <div class="mt-4 border-t border-slate-100 pt-4">
-                @if ($rating->response)
+                @if ($visibleOperatorResponse)
                     <div class="rounded-xl bg-navy-600/10 p-3">
                         <small class="text-[0.7rem] font-bold uppercase tracking-widest text-navy-600">
                             <i class="bi bi-chat-dots mr-1"></i> Your Response
                         </small>
-                        <p class="mb-0 mt-1 text-sm text-slate-700">{{ $rating->response->message }}</p>
-                        @if ($rating->operatorProofs->count() > 0)
+                        <p class="mb-0 mt-1 text-sm text-slate-700">{{ $visibleOperatorResponse->message }}</p>
+                        @if ($visibleOperatorProofs->count() > 0)
                             <div class="mt-2 flex flex-wrap gap-2">
-                                @foreach ($rating->operatorProofs as $proof)
+                                @foreach ($visibleOperatorProofs as $proof)
                                     @if (str_starts_with($proof->file_type, 'image'))
                                         <a href="{{ URL::signedRoute('storage.serve', ['path' => $proof->file_path]) }}">
                                             <img src="{{ URL::signedRoute('storage.serve', ['path' => $proof->file_path]) }}"
@@ -106,7 +106,7 @@
                                 @endforeach
                             </div>
                         @endif
-                        <small class="mt-1 block text-xs text-slate-400">{{ $rating->response->created_at->diffForHumans() }}</small>
+                        <small class="mt-1 block text-xs text-slate-400">{{ $visibleOperatorResponse->created_at->diffForHumans() }}</small>
                     </div>
                 @else
                     <div class="rounded-xl bg-amber-50 p-3">
