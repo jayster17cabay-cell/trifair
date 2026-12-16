@@ -325,14 +325,7 @@
                                                 <i class="bi bi-check-circle-fill" style="color:#059669;" aria-hidden="true"></i>
                                                 <span>You are connected as <strong>{{ auth()->user()->email }}</strong>. You can see your complaints and their status in your <a href="{{ route('passenger.dashboard') }}" style="color:#0A2A5E;text-decoration:underline;font-weight:700;">Passenger Dashboard</a>.</span>
                                             </div>
-                                            <a href="{{ route('login.google', ['intended' => request()->getRequestUri()]) }}"
-                                               class="rate-connect-btn"
-                                               id="googleSwitchBtn"
-                                               title="Choose a different Google account">
-                                                @include('partials.google-g', ['class' => 'h-4 w-4 shrink-0'])
-                                                Switch Google account
-                                                <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
-                                            </a>
+                                            <!-- Switch Google account link removed -->
                                         @else
                                             <a href="{{ route('login.google', ['intended' => request()->getRequestUri()]) }}" class="rate-connect-btn" id="googleConnectBtn">
                                                 @include('partials.google-g', ['class' => 'h-4 w-4 shrink-0'])
@@ -1351,13 +1344,6 @@
             saveRateDraft();
         });
     }
-    var switchBtn = document.getElementById('googleSwitchBtn');
-    if (switchBtn) {
-        switchBtn.addEventListener('click', function () {
-            saveRateDraft();
-        });
-    }
-
     restoreRateDraft();
 
     /* ---- File upload ---- */

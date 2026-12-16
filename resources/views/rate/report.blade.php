@@ -191,7 +191,7 @@
                            id="googleSwitchBtn"
                            title="Choose a different Google account">
                             @include('partials.google-g', ['class' => 'h-4 w-4 shrink-0'])
-                            Switch Google account
+                            <!-- Switch Google account link removed -->
                             <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
                         </a>
                     </div>
