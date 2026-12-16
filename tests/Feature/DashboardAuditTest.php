@@ -193,7 +193,7 @@ class DashboardAuditTest extends TestCase
         $resp = $this->actingAs($admin)->getJson('/superadmin/dashboard')->assertOk();
 
         // Live dashboard payload keys consumed by the polling loop for the
-        // complaint KPIs shown on the Overview tab — these refresh in realtime
+        // complaint KPIs shown on the Overview tab â€” these refresh in realtime
         // when a passenger files or escalates a complaint.
         $this->assertArrayHasKey('actionableComplaints', $resp->json());
         $this->assertArrayHasKey('awaitingPresidentComplaints', $resp->json());
@@ -709,7 +709,7 @@ class DashboardAuditTest extends TestCase
             ->patch('/tfrb-officer/complaints/' . $rating->id . '/review')
             ->assertRedirect();
 
-        // Review decisions are internal — the passenger is only notified on
+        // Review decisions are internal â€” the passenger is only notified on
         // rejection or resolution.
         Mail::assertNothingSent();
 
@@ -1100,7 +1100,7 @@ class DashboardAuditTest extends TestCase
         $op = $this->makeOperator('active');
 
         // No _token on a phone in-app browser repeatedly produced a 419
-        // "Page Expired" — the public form is intentionally CSRF-exempt and is
+        // "Page Expired" â€” the public form is intentionally CSRF-exempt and is
         // only bounded by throttle + the per-operator-per-day dedup. A request
         // without a token must reach validation (error: rating required),
         // NOT the 419 page.
@@ -1216,14 +1216,14 @@ class DashboardAuditTest extends TestCase
         $firstTicket = $this->makeRating($op, 1, true, true);
         $firstTicket->update(['passenger_user_id' => $first->id]);
 
-        // Filed as a guest with the second address typed into the form — it
+        // Filed as a guest with the second address typed into the form â€” it
         // only becomes part of that account's list once Google proves the
         // address belongs to the person signing in.
         $secondTicket = $this->makeRating($op, 2, true, true);
         $secondTicket->update(['passenger_user_id' => null, 'passenger_email' => 'second.account@example.com']);
 
         // Starting the flow while signed in must reach Google, not bounce the
-        // passenger back to /login — otherwise "switch account" is a dead link.
+        // passenger back to /login â€” otherwise "switch account" is a dead link.
         $start = $this->actingAs($first)->get('/auth/google?intended=passenger/dashboard');
         $start->assertRedirect();
 
@@ -1292,7 +1292,7 @@ class DashboardAuditTest extends TestCase
             ->assertSee($guestTicket->reference_number, false);
     }
 
-    public function test_passenger_dashboard_shows_the_active_account_and_switch_action()
+    public function test_passenger_dashboard_shows_the_active_account_without_switch_action()
     {
         config()->set('services.google.client_id', 'test-client-id');
         config()->set('services.google.client_secret', 'test-client-secret');
@@ -1304,17 +1304,17 @@ class DashboardAuditTest extends TestCase
             ->assertOk()
             ->assertSee($passenger->email, false)
             ->assertSee('The complaints below belong to this account.', false)
-            ->assertSee('Switch account', false)
-            ->assertSee('auth/google?intended=passenger%2Fdashboard', false);
+            ->assertDontSee('Switch account', false)
+            ->assertDontSee('Try a different Google account', false);
 
-        // Without OAuth credentials there is nothing to switch to, so the
-        // action must disappear instead of leading to a broken provider call.
+        // Without OAuth credentials the removed switch action must also remain absent.
         config()->set('services.google.client_id', '');
         config()->set('services.google.client_secret', '');
 
         $this->actingAs($passenger)->get('/passenger/dashboard')
             ->assertOk()
-            ->assertDontSee('Switch account');
+            ->assertDontSee('Switch account', false)
+            ->assertDontSee('Try a different Google account', false);
     }
 
     public function test_google_cancel_from_the_login_page_reports_it_on_the_login_screen()
@@ -1353,8 +1353,8 @@ class DashboardAuditTest extends TestCase
     public function test_google_connect_lands_back_on_the_complaint_form_ready_to_rate()
     {
         // The passenger came from a scanned QR (or hit Continue with Google
-        // mid-complaint). Coming back must return them to that very form — not
-        // the dashboard — and tell them they can finish rating right there.
+        // mid-complaint). Coming back must return them to that very form â€” not
+        // the dashboard â€” and tell them they can finish rating right there.
         config()->set('services.google.client_id', 'test-client-id');
         config()->set('services.google.client_secret', 'test-client-secret');
         $op = $this->makeOperator('active');
@@ -1420,7 +1420,7 @@ class DashboardAuditTest extends TestCase
 
         // Signed out, but the passenger types the address their Google account
         // uses (in a different case, as people often do). The ticket must land
-        // in that account's list straight away — no waiting for a sign-in.
+        // in that account's list straight away â€” no waiting for a sign-in.
         $this->post('/rate/' . $op->qr_code, [
             'rating' => 2,
             'start_location' => 'Novaliches, Quezon City',

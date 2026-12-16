@@ -27,7 +27,7 @@
         </div>
     </header>
 
-    {{-- Which Google account these complaints belong to â€” a passenger juggling
+    {{-- Which Google account these complaints belong to Ã¢â‚¬â€ a passenger juggling
          two or three accounts must never wonder whose tickets are on screen. --}}
     <div class="border-b border-slate-200 bg-white">
         <div class="mx-auto flex max-w-4xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
@@ -42,13 +42,7 @@
             <span class="hidden text-[0.7rem] text-slate-400 sm:inline">
                 The complaints below belong to this account.
             </span>
-            @if (filled(config('services.google.client_id')) && filled(config('services.google.client_secret')))
-                <a href="{{ route('login.google', ['intended' => 'passenger/dashboard']) }}"
-                   class="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-600 transition hover:border-navy-500 hover:bg-navy-50 focus:outline-none focus:ring-2 focus:ring-navy-600/20"
-                   title="Choose a different Google account to see its complaints">
-                    <i class="bi bi-arrow-left-right" aria-hidden="true"></i> Switch account
-                </a>
-            @endif
+
         </div>
     </div>
 
@@ -69,7 +63,7 @@
             </div>
         @elseif ($errors->any())
             {{-- Google sign-in failures (cancelled chooser, unverified address)
-                 land here after a switch attempt â€” without this they would be
+                 land here after a switch attempt Ã¢â‚¬â€ without this they would be
                  swallowed, because only the follow-up error was ever rendered. --}}
             <div class="tw-alert tw-alert-danger mb-6">
                 <i class="bi bi-exclamation-triangle-fill mt-0.5"></i>
@@ -82,7 +76,7 @@
                 <h1 class="text-xl font-extrabold text-slate-900 sm:text-2xl">My Complaints</h1>
                 <p class="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500">Your filed complaints only. Violation reports are kept in their own tab below.</p>
             </div>
-            <a href="/" class="tw-btn tw-btn-sm tw-btn-navy shrink-0">
+            <a href="{{ route('passenger.scan') }}" class="tw-btn tw-btn-sm tw-btn-navy shrink-0">
                 <i class="bi bi-qr-code-scan"></i> Scan a QR code
             </a>
         </div>
@@ -104,7 +98,7 @@
                 <div class="text-sm font-bold text-navy-700">No one can see your identity</div>
                 <p class="mt-0.5 text-xs leading-relaxed text-navy-700/80">
                     <strong>The driver CANNOT see your name, email, or contact number.</strong>
-                    Your details are used only by TriFair/TFRB for status updates and investigation â€” they are never shown to the driver or other passengers.
+                    Your details are used only by TriFair/TFRB for status updates and investigation Ã¢â‚¬â€ they are never shown to the driver or other passengers.
                 </p>
             </div>
         </div>
@@ -160,25 +154,6 @@
                             <h3 class="tw-card-title mb-1">No complaints yet</h3>
                             <p class="text-sm text-slate-500">When you rate a ride with the QR code while signed in, your complaints and their status will appear here.</p>
 
-                            <div class="mx-auto mt-5 max-w-md rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3.5 text-left">
-                                <p class="text-xs leading-relaxed text-slate-500">
-                                    <strong class="font-bold text-slate-700">Is the list empty?</strong>
-                                    You may have used a different Google account when you complained. You are currently signed in as
-                                    <span class="font-semibold text-navy-700">{{ Auth::user()->email }}</span>
-                                    @if (filled(config('services.google.client_id')) && filled(config('services.google.client_secret')))
-                                        â€” choose that account to see its complaints there.
-                                    @endif
-                                </p>
-                                @if (filled(config('services.google.client_id')) && filled(config('services.google.client_secret')))
-                                    <a href="{{ route('login.google', ['intended' => 'passenger/dashboard']) }}"
-                                       class="group mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-extrabold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-navy-500 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-navy-600/15">
-                                        @include('partials.google-g', ['class' => 'h-4 w-4 transition-transform duration-200 group-hover:scale-110'])
-                                        Try a different Google account
-                                        <i class="bi bi-arrow-right-circle text-navy-500" aria-hidden="true"></i>
-                                    </a>
-                                @endif
-                            </div>
-                        </div>
                     @else
                         <div class="tw-empty py-12">
                             <div class="tw-empty-icon"><i class="bi bi-check2-circle text-slate-300"></i></div>
@@ -203,7 +178,7 @@
         </section>
 
         <p class="mt-10 border-t border-slate-200 pt-6 text-center text-xs text-slate-400">
-            TriFair â€” Passenger Feedback System. Your identity stays private from drivers.
+            TriFair Ã¢â‚¬â€ Passenger Feedback System. Your identity stays private from drivers.
         </p>
         </div>
     </main>
