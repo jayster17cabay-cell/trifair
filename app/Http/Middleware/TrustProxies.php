@@ -33,6 +33,10 @@ class TrustProxies extends Middleware
     /**
      * Resolve the trusted proxies from configuration so the value is available
      * even when config is cached (env() would otherwise return null).
+     *
+     * Default to '*' (immediate calling IP only; see setTrustedProxyIpAddressesToTheCallingIp)
+     * so HTTPS scheme/host forwarded by the production reverse proxy is trusted.
+     * Without this, signed URLs generated as https can be validated as http and fail.
      */
     protected function proxies()
     {
@@ -42,7 +46,11 @@ class TrustProxies extends Middleware
             $value = trim($value);
         }
 
-        return ($value === '' || $value === null) ? null : $value;
+        if ($value === '' || $value === null) {
+            return '*';
+        }
+
+        return $value;
     }
 
     /**

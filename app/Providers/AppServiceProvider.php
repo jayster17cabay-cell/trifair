@@ -32,11 +32,15 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        // Render terminates TLS at the edge and forwards plain HTTP to the
-        // container, so URL helpers would emit http:// links (mixed content,
-        // blocked by browsers, breaking CSS/JS). Force https in production.
-        if (app()->environment('production')) {
+        // Production traffic is served over HTTPS (Render edge TLS or cPanel/nginx).
+        // Force https URL generation so signed URLs and asset links match the real
+        // request scheme. Also honor an https APP_URL outside the production env.
+        $appUrl = (string) config('app.url', '');
+        if (app()->environment('production') || str_starts_with($appUrl, 'https://')) {
             URL::forceScheme('https');
+            if (str_starts_with($appUrl, 'https://')) {
+                URL::forceRootUrl(rtrim($appUrl, '/'));
+            }
         }
 
         View::composer(['layouts.tfrb-officer', 'layouts.superadmin', 'layouts.president', 'notifications.index'], NotificationComposer::class);
