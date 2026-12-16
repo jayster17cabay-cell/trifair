@@ -420,7 +420,7 @@ Route::get('/file-storage/{path}', function ($path) use ($authorizeProofPath) {
         if ($url) return redirect()->away($url);
     }
     abort(404);
-})->where('path', '.*')->middleware('signed')->name('storage.serve');
+})->where('path', '.*')->middleware('signed:relative')->name('storage.serve');
 
 // Serve proof inline (path traversal protected, signed URL required)
 Route::get('/proof/{path}', function ($path) use ($authorizeProofPath) {
@@ -446,7 +446,7 @@ Route::get('/proof/{path}', function ($path) use ($authorizeProofPath) {
         if ($url) return redirect()->away($url);
     }
     abort(404);
-})->where('path', '.*')->middleware('signed')->name('proof.serve');
+})->where('path', '.*')->middleware('signed:relative')->name('proof.serve');
 
 // Cleanup route — local only (never exposed on production; use the artisan
 // command `php artisan operators:cleanup` on the server instead)

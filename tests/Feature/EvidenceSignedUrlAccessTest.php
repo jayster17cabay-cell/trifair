@@ -102,7 +102,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
 
     private function signedPath(string $routeName, string $filePath): string
     {
-        $url = URL::signedRoute($routeName, ['path' => $filePath]);
+        $url = URL::signedRoute($routeName, ['path' => $filePath], null, false);
         return parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
     }
 
@@ -178,7 +178,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $admin = $this->makeUser('superadmin');
-        $url = URL::signedRoute('storage.serve', ['path' => $proof->file_path]);
+        $url = URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false);
         $this->actingAs($admin)->get($url . 'tampered')->assertForbidden();
         @unlink($absolute);
     }
@@ -187,7 +187,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $admin = $this->makeUser('superadmin');
-        $url = URL::temporarySignedRoute('storage.serve', now()->subMinute(), ['path' => $proof->file_path]);
+        $url = URL::temporarySignedRoute('storage.serve', now()->subMinute(), ['path' => $proof->file_path], false);
         $path = parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
         $this->actingAs($admin)->get($path)->assertForbidden();
         @unlink($absolute);
@@ -211,17 +211,46 @@ class EvidenceSignedUrlAccessTest extends TestCase
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $admin = $this->makeUser('superadmin');
 
-        $url = URL::signedRoute('storage.serve', ['path' => $proof->file_path]);
-        $this->assertStringStartsWith('https://trifair-lgu-solano.com/', $url);
-        $path = parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
+        $url = URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false);
+        $this->assertStringStartsWith('/file-storage/', $url);
+        $this->assertStringNotContainsString('http://', $url);
+        $this->assertStringNotContainsString('https://', $url);
 
         $response = $this->actingAs($admin)
             ->withServerVariables([
                 'REMOTE_ADDR' => '127.0.0.1',
                 'HTTP_X_FORWARDED_PROTO' => 'https',
                 'HTTP_X_FORWARDED_HOST' => 'trifair-lgu-solano.com',
+                'HTTPS' => 'on',
             ])
-            ->get($path);
+            ->get($url, [
+                'Host' => 'trifair-lgu-solano.com',
+            ]);
+
+        $response->assertOk();
+        @unlink($absolute);
+    }
+
+    public function test_https_same_origin_evidence_url_succeeds_for_authorized_user(): void
+    {
+        config()->set('app.url', 'https://trifair-lgu-solano.com');
+        URL::forceRootUrl('https://trifair-lgu-solano.com');
+        URL::forceScheme('https');
+
+        [$rating, $proof, $absolute] = $this->makeRatingWithProof();
+        $admin = $this->makeUser('superadmin');
+
+        $url = URL::signedRoute('proof.serve', ['path' => $proof->file_path], null, false);
+        $this->assertStringStartsWith('/proof/', $url);
+
+        $response = $this->actingAs($admin)
+            ->withServerVariables([
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+                'HTTP_X_FORWARDED_HOST' => 'trifair-lgu-solano.com',
+                'HTTPS' => 'on',
+            ])
+            ->get($url, ['Host' => 'trifair-lgu-solano.com']);
 
         $response->assertOk();
         @unlink($absolute);

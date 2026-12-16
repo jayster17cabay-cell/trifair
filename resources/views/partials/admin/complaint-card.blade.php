@@ -256,7 +256,7 @@
                     @if ($rating->proofs->count() > 0)
                         <div class="flex flex-wrap gap-2">
                             @foreach ($rating->proofs as $proof)
-                                <a href="{{ URL::signedRoute('proof.serve', ['path' => $proof->file_path]) }}"
+                                <a href="{{ URL::signedRoute('proof.serve', ['path' => $proof->file_path], null, false) }}"
                                    class="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 transition hover:border-blue-300 hover:bg-blue-100">
                                     <i class="bi bi-{{ str_contains($proof->file_type ?? '', 'image') ? 'image' : (str_contains($proof->file_type ?? '', 'video') ? 'play-circle' : 'file-earmark') }}"></i>
                                     {{ $proof->original_name }}
@@ -283,7 +283,7 @@
                         <small class="text-[0.65rem] font-bold uppercase tracking-widest text-navy-600"><i class="bi bi-paperclip mr-1"></i>Attached Proof</small>
                         <div class="mt-1.5 flex flex-wrap gap-2">
                             @foreach ($visibleOperatorProofs as $proof)
-                                <a href="{{ URL::signedRoute('storage.serve', ['path' => $proof->file_path]) }}"
+                                <a href="{{ URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false) }}"
                                    class="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-600 transition hover:border-navy-300 hover:bg-navy-50">
                                     <i class="bi bi-{{ str_contains($proof->file_type ?? '', 'image') ? 'image' : 'file-earmark' }}"></i>
                                     {{ $proof->original_name }}
@@ -351,7 +351,7 @@
                         <small class="text-[0.65rem] font-bold uppercase tracking-widest text-slate-500"><i class="bi bi-paperclip mr-1"></i>Resolution Proof</small>
                         <div class="mt-1.5 flex flex-wrap gap-2">
                             @foreach ($rating->resolutionProofs as $proof)
-                                <a href="{{ URL::signedRoute('storage.serve', ['path' => $proof->file_path]) }}"
+                                <a href="{{ URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false) }}"
                                    class="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-50">
                                     <i class="bi bi-{{ str_contains($proof->file_type ?? '', 'image') ? 'image' : (str_contains($proof->file_type ?? '', 'video') ? 'play-circle' : 'file-earmark') }}"></i>
                                     {{ $proof->original_name }}
