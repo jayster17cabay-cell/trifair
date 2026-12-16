@@ -1,0 +1,29 @@
+<IfModule mod_rewrite.c>
+    <IfModule mod_negotiation.c>
+        Options -MultiViews -Indexes
+    </IfModule>
+
+    RewriteEngine On
+
+    # Compatibility shim for hosts that keep the document root at the Laravel
+    # project root (public_html) instead of public_html/public.
+    # Preferred production fix: point the domain document root to public_html/public.
+
+    # Never recurse into /public.
+    RewriteRule ^public/ - [L]
+
+    # Block sensitive project files/directories when served from the project root.
+    RewriteRule (^|/)\.(?!well-known) - [F,L,NC]
+    RewriteRule (^|/)(app|bootstrap|config|database|routes|storage|vendor|tests|lang|resources|docs|certs|\.git|\.github)(/|$) - [F,L,NC]
+    RewriteRule (^|/)(artisan|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|server\.php|vite\.config\.js|tailwind\.config\.js|Dockerfile|render\.yaml|\.editorconfig|\.gitattributes|\.gitignore|\.dockerignore)$ - [F,L,NC]
+
+    # Forward requests to Laravel's public/ directory.
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L,QSA]
+</IfModule>
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "(^\.env|^\.git|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|artisan|server\.php)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>

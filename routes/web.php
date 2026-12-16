@@ -337,8 +337,8 @@ Route::middleware(['auth', 'role:superadmin,tfrb_officer,operator_president'])->
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.readAll');
 });
 
-// Authenticated Realtime token (session -> short-lived Supabase JWT). No role/id input.
-Route::middleware(['auth'])->get('/realtime/auth', [RealtimeController::class, 'token'])->name('realtime.auth');
+// Authenticated Realtime token/status endpoint. Unauthenticated callers get 403.
+Route::get('/realtime/auth', [RealtimeController::class, 'token'])->name('realtime.auth');
 
 // Notification refresh endpoint for private realtime polling fallback.
 Route::middleware(['auth'])->post('/notifications/refresh', [NotificationController::class, 'refresh'])->name('notifications.refresh');
