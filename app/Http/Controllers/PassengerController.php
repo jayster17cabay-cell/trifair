@@ -9,6 +9,11 @@ use Illuminate\Http\Request;
 
 class PassengerController extends Controller
 {
+    public function scan()
+    {
+        return view('passenger.scan');
+    }
+
     public function dashboard(Request $request)
     {
         $user = $request->user();

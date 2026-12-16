@@ -543,6 +543,7 @@ Route::get('/rate/{qrCode}/report/submitted', [RatingController::class, 'reportS
 
 Route::group(['prefix' => 'passenger', 'middleware' => ['auth', 'role:passenger']], function () {
     Route::get('/dashboard', [PassengerController::class, 'dashboard'])->name('passenger.dashboard');
+    Route::get('/scan', [PassengerController::class, 'scan'])->name('passenger.scan');
     Route::post('/violations/{violation}/follow-up', [PassengerController::class, 'violationFollowUp'])->name('passenger.violations.followUp');
     Route::get('/complaints/{rating}', [PassengerController::class, 'complaint'])->name('passenger.complaints.show');
     // A passenger follows up on their own complaint while it is still open.
