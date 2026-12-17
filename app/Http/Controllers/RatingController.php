@@ -664,4 +664,9 @@ class RatingController extends Controller
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             ->header('Pragma', 'no-cache');
     }
+
+    public function keepalive()
+    {
+        return response('', 204);
+    }
 }

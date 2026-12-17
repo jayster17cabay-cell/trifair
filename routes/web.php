@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\PasswordResetOtpController;
 use App\Http\Controllers\Auth\ForcePasswordController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\SocialiteController;
+use App\Http\Controllers\Auth\VerificationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PresidentComplaintsController;
 use App\Http\Controllers\TfrbOfficerController;
@@ -20,8 +21,8 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PassengerController;
 use App\Http\Controllers\RealtimeController;
 use App\Http\Controllers\TodaSelectionController;
-use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Log;
+use App\Http\Controllers\EvidenceController;
+use App\Http\Controllers\SystemController;
 
 Route::get('/', [LandingController::class, 'index'])->name('landing');
 Route::get('/landing-stats', [LandingController::class, 'stats'])->name('landing.stats');
@@ -56,88 +57,13 @@ Route::middleware('auth')->group(function () {
     Route::put('/password/change', [ForcePasswordController::class, 'update'])->name('password.force.update');
 });
 
-Route::get('/email/verify', function () {
-    return view('auth.verify-email');
-})->middleware('auth')->name('verification.notice');
+Route::get('/email/verify', [VerificationController::class, 'notice'])->middleware('auth')->name('verification.notice');
 
-Route::post('/email/verify-code', function (\Illuminate\Http\Request $request) {
-    $user = $request->user();
+Route::post('/email/verify-code', [VerificationController::class, 'verifyCode'])->middleware(['auth', 'throttle:6,1'])->name('verification.code');
 
-    if ($user->hasVerifiedEmail()) {
-        return redirect()->intended('/');
-    }
+Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verifyLink'])->middleware(['auth', 'signed'])->name('verification.verify');
 
-    $request->validate([
-        'code' => ['required', 'string', 'size:6'],
-    ]);
-
-    if (!$user->verifyEmailCode($request->input('code'))) {
-        return back()->withErrors(['code' => 'The verification code is invalid or has expired.']);
-    }
-
-    $user = $request->user()->fresh();
-
-    if ($user->role === 'operator') {
-        $operator = $user->operator;
-        if ($operator && $operator->status === 'active') {
-            return redirect()->route('operator.dashboard');
-        }
-        return redirect()->route('operator.pending');
-    }
-
-    if ($user->role === 'tfrb_officer' || $user->role === 'superadmin') {
-        return redirect()->route('tfrb-officer.dashboard');
-    }
-
-    if ($user->role === 'operator_president') {
-        return redirect()->route('dashboard');
-    }
-
-    return redirect('/');
-})->middleware(['auth', 'throttle:6,1'])->name('verification.code');
-
-Route::get('/email/verify/{id}/{hash}', function (\Illuminate\Foundation\Auth\EmailVerificationRequest $request) {
-    $request->fulfill();
-    $user = $request->user();
-
-    if ($user->role === 'operator') {
-        $operator = $user->operator;
-        if ($operator && $operator->status === 'active') {
-            return redirect()->route('operator.dashboard');
-        }
-        return redirect()->route('operator.pending');
-    }
-
-    if ($user->role === 'tfrb_officer' || $user->role === 'superadmin') {
-        return redirect()->route('tfrb-officer.dashboard');
-    }
-
-    if ($user->role === 'operator_president') {
-        return redirect()->route('dashboard');
-    }
-
-    return redirect('/');
-})->middleware(['auth', 'signed'])->name('verification.verify');
-
-Route::post('/email/resend', function (\Illuminate\Http\Request $request) {
-    $user = $request->user();
-
-    if ($user->hasVerifiedEmail()) {
-        return back()->with('message', 'Your email address is already verified.');
-    }
-
-    try {
-        $user->sendEmailVerificationNotification();
-    } catch (\Throwable $e) {
-        Log::error('Email verification resend failed: ' . get_class($e) . ': ' . $e->getMessage());
-
-        return back()->withErrors([
-            'email' => 'We could not send the verification email right now. Please try again in a few minutes.',
-        ]);
-    }
-
-    return back()->with('message', 'Verification code sent!');
-})->middleware(['auth', 'throttle:6,1'])->name('verification.resend');
+Route::post('/email/resend', [VerificationController::class, 'resend'])->middleware(['auth', 'throttle:6,1'])->name('verification.resend');
 
 Route::middleware(['auth', 'role:tfrb_officer'])->prefix('tfrb-officer')->name('tfrb-officer.')->group(function () {
     Route::get('/dashboard', [TfrbOfficerController::class, 'dashboard'])->name('dashboard');
@@ -271,13 +197,7 @@ Route::middleware(['auth', 'role:operator,operator_president'])->group(function 
 });
 
 Route::middleware(['auth', 'role:operator,operator_president'])->prefix('operator')->name('operator.')->group(function () {
-    Route::get('/pending', function () {
-        $operator = Auth::user()->operator;
-        if ($operator && $operator->status === 'active') {
-            return redirect()->route('operator.dashboard');
-        }
-        return view('operator.pending', ['operator' => $operator]);
-    })->name('pending');
+    Route::get('/pending', [OperatorController::class, 'pending'])->name('pending');
 
     Route::middleware(['verified', 'operator.active', 'toda.selection'])->group(function () {
         Route::get('/dashboard', [OperatorController::class, 'dashboard'])->name('dashboard');
@@ -346,187 +266,28 @@ Route::middleware(['auth'])->post('/notifications/refresh', [NotificationControl
 // Known proof paths are additionally checked against the authenticated
 // user's resource ownership. Guest links remain supported for signed email
 // links and public complaint follow-up links.
-$authorizeProofPath = static function (string $path): void {
-    $user = request()->user();
-    if (!$user) {
-        return;
-    }
+// Evidence routes use signed:relative to avoid proxy scheme/host mismatches
+// that caused 403 Invalid Signature in production.
+Route::get('/file-storage/{path}', [EvidenceController::class, 'serveStorage'])
+    ->where('path', '.*')->middleware('signed:relative')->name('storage.serve');
 
-    if ($user->isTfrbOfficerOrSuperadmin()) {
-        return;
-    }
-
-    $rating = null;
-    foreach ([
-        \App\Models\RatingProof::class,
-        \App\Models\OperatorProof::class,
-        \App\Models\ResolutionProof::class,
-    ] as $proofModel) {
-        $proof = $proofModel::where('file_path', $path)->with('rating.operator')->first();
-        if ($proof) {
-            $rating = $proof->rating;
-            break;
-        }
-    }
-
-    if ($rating) {
-        $allowed = ($user->isPassenger() && (int) $rating->passenger_user_id === (int) $user->id)
-            || (($user->isOperator() || $user->isOperatorPresident()) && (int) optional($rating->operator)->user_id === (int) $user->id)
-            || ($user->isOperatorPresident() && $user->isPresidentOf($rating->toda_id));
-
-        if (!$allowed) {
-            abort(403);
-        }
-
-        return;
-    }
-
-    $violationProof = \App\Models\SuspensionViolationProof::where('file_path', $path)
-        ->with('violation.operator')
-        ->first();
-    if ($violationProof) {
-        $violation = $violationProof->violation;
-        $isSubject = (int) optional($violation?->operator)->user_id === (int) $user->id;
-        $allowed = $user->isTfrbOfficerOrSuperadmin()
-            || (int) optional($violation)->reported_by === (int) $user->id
-            || $isSubject
-            || ($user->isOperatorPresident() && $user->isPresidentOf($violation?->toda_id));
-        if (!$allowed) {
-            abort(403);
-        }
-        return;
-    }
-};
-
-// Serve storage files (path traversal protected, signed URL required)
-Route::get('/file-storage/{path}', function ($path) use ($authorizeProofPath) {
-    $authorizeProofPath($path);
-    $baseDir = realpath(storage_path('app/public'));
-    $baseDir = realpath(storage_path('app/public'));
-    $candidates = [
-        $baseDir !== false ? $baseDir . '/' . $path : null,
-        $baseDir !== false ? storage_path('app/public/proofs/' . $path) : null,
-    ];
-    foreach ($candidates as $localPath) {
-        if ($localPath === null) continue;
-        $resolved = realpath($localPath);
-        if ($resolved !== false && str_starts_with($resolved, $baseDir . DIRECTORY_SEPARATOR)) {
-            $mime = mime_content_type($resolved) ?: 'application/octet-stream';
-            return response()->file($resolved, ['Content-Type' => $mime]);
-        }
-    }
-    if (class_exists(\App\Helpers\SupabaseStorage::class)) {
-        $url = \App\Helpers\SupabaseStorage::getAccessUrl($path);
-        if ($url) return redirect()->away($url);
-    }
-    abort(404);
-})->where('path', '.*')->middleware('signed:relative')->name('storage.serve');
-
-// Serve proof inline (path traversal protected, signed URL required)
-Route::get('/proof/{path}', function ($path) use ($authorizeProofPath) {
-    $authorizeProofPath($path);
-    $baseDir = realpath(storage_path('app/public'));
-    $candidates = [
-        $baseDir !== false ? $baseDir . '/' . $path : null,
-        $baseDir !== false ? storage_path('app/public/proofs/' . $path) : null,
-    ];
-    foreach ($candidates as $localPath) {
-        if ($localPath === null) continue;
-        $resolved = realpath($localPath);
-        if ($resolved !== false && str_starts_with($resolved, $baseDir . DIRECTORY_SEPARATOR)) {
-            $mime = mime_content_type($resolved) ?: 'application/octet-stream';
-            return response()->file($resolved, [
-                'Content-Type' => $mime,
-                'Cache-Control' => 'public, max-age=86400',
-            ]);
-        }
-    }
-    if (class_exists(\App\Helpers\SupabaseStorage::class)) {
-        $url = \App\Helpers\SupabaseStorage::getAccessUrl($path);
-        if ($url) return redirect()->away($url);
-    }
-    abort(404);
-})->where('path', '.*')->middleware('signed:relative')->name('proof.serve');
+Route::get('/proof/{path}', [EvidenceController::class, 'serveProof'])
+    ->where('path', '.*')->middleware('signed:relative')->name('proof.serve');
 
 // Cleanup route — local only (never exposed on production; use the artisan
 // command `php artisan operators:cleanup` on the server instead)
-Route::get('/cleanup', function () {
-    if (!app()->environment('local')) {
-        abort(404);
-    }
-    $token = (string) config('services.cleanup_token');
-    if ($token === '' || !hash_equals($token, (string) request('token'))) {
-        abort(404);
-    }
-    $output = '';
-    $email = request('email');
-    if ($email) {
-        $user = \App\Models\User::where('email', $email)->first();
-        if ($user) {
-            \App\Models\Operator::where('user_id', $user->id)->delete();
-            $user->delete();
-            $output .= "Deleted user + operator for: $email\n";
-        } else {
-            $output .= "No user found with email: $email\n";
-        }
-    } else {
-        $deleted = 0;
-        \App\Models\Operator::with('user')->whereIn('status', ['pending', 'rejected'])->chunk(50, function ($operators) use (&$deleted) {
-            foreach ($operators as $op) {
-                if ($op->user && $op->user->role === 'operator') {
-                    $op->user->delete();
-                }
-                $op->delete();
-                $deleted++;
-            }
-        });
-        $output .= "Deleted $deleted pending/rejected operators and their users.\n";
-    }
-    return '<pre>' . $output . '</pre>';
-});
+Route::get('/cleanup', [SystemController::class, 'cleanup']);
 
 // Setup route — local only (run migration + cleanup orphaned users)
-Route::get('/setup', function () {
-    if (!app()->environment('local')) {
-        abort(404);
-    }
-    $output = '';
-    try {
-        Artisan::call('migrate');
-        $output .= Artisan::output() . "\n";
-    } catch (\Exception $e) {
-        $output .= 'Migration Error: ' . $e->getMessage() . "\n";
-    }
-    try {
-        \Illuminate\Support\Facades\DB::statement("DELETE FROM users WHERE role = 'operator' AND id NOT IN (SELECT user_id FROM operators)");
-        $output .= "Orphaned users cleaned up.\n";
-    } catch (\Exception $e) {
-        $output .= 'Cleanup Error: ' . $e->getMessage() . "\n";
-    }
-    return '<pre>' . $output . '</pre>';
-});
-Route::post('/setup', function () {
-    if (!app()->environment('local')) {
-        abort(404);
-    }
-    $output = '';
-    try {
-        Artisan::call('migrate:fresh', ['--seed' => true]);
-        $output .= Artisan::output() . "\n";
-    } catch (\Exception $e) {
-        $output .= 'Migration Error: ' . $e->getMessage() . "\n";
-    }
-    return '<pre>' . $output . '</pre>';
-});
+Route::get('/setup', [SystemController::class, 'setup']);
+Route::post('/setup', [SystemController::class, 'setupFresh']);
 
 // Session keepalive — a passenger can leave the rate form open while the
 // map loads and the GPS warms up. Touching the session keeps the CSRF token
 // fresh so the final POST does not expire into a 419 mid-submit.
 // NOTE: must be registered BEFORE /rate/{qrCode} so the literal "keepalive"
 // segment is not swallowed by the parameterized rate-form route.
-Route::get('/rate/keepalive', function () {
-    return response('', 204);
-})->name('rate.keepalive');
+Route::get('/rate/keepalive', [RatingController::class, 'keepalive'])->name('rate.keepalive');
 
 // Shared
 Route::get('/rate/{qrCode}', [RatingController::class, 'showRateForm'])->name('rate.operator');

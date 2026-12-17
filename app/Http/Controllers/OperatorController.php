@@ -425,4 +425,13 @@ class OperatorController extends Controller
 
         return back()->with('success', 'Password updated successfully.');
     }
+
+    public function pending()
+    {
+        $operator = Auth::user()->operator;
+        if ($operator && $operator->status === 'active') {
+            return redirect()->route('operator.dashboard');
+        }
+        return view('operator.pending', ['operator' => $operator]);
+    }
 }
