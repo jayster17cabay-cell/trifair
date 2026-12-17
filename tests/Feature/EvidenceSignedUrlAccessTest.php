@@ -110,7 +110,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $admin = $this->makeUser('superadmin');
-        $response = $this->actingAs($admin)->get($this->signedPath('storage.serve', $proof->file_path));
+        $response = $this->actingAs($admin)->get($this->signedPath('proof.serve', $proof->file_path));
         $response->assertOk();
         $this->assertStringNotContainsString($absolute, $response->getContent());
         @unlink($absolute);
@@ -120,7 +120,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $officer = $this->makeUser('tfrb_officer');
-        $this->actingAs($officer)->get($this->signedPath('storage.serve', $proof->file_path))->assertOk();
+        $this->actingAs($officer)->get($this->signedPath('proof.serve', $proof->file_path))->assertOk();
         @unlink($absolute);
     }
 
@@ -130,7 +130,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
         [$presidentUser] = $this->makePresident($toda);
         $otherOperator = $this->makeOperator($toda);
         [$rating, $proof, $absolute] = $this->makeRatingWithProof(['operator' => $otherOperator, 'toda_id' => $toda->id]);
-        $this->actingAs($presidentUser)->get($this->signedPath('storage.serve', $proof->file_path))->assertOk();
+        $this->actingAs($presidentUser)->get($this->signedPath('proof.serve', $proof->file_path))->assertOk();
         @unlink($absolute);
     }
 
@@ -141,7 +141,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
         [$presidentUser] = $this->makePresident($todaA);
         $otherOperator = $this->makeOperator($todaB);
         [$rating, $proof, $absolute] = $this->makeRatingWithProof(['operator' => $otherOperator, 'toda_id' => $todaB->id]);
-        $this->actingAs($presidentUser)->get($this->signedPath('storage.serve', $proof->file_path))->assertForbidden();
+        $this->actingAs($presidentUser)->get($this->signedPath('proof.serve', $proof->file_path))->assertForbidden();
         @unlink($absolute);
     }
 
@@ -150,7 +150,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
         $operatorUser = $this->makeUser('operator');
         $operator = $this->makeOperator(null, $operatorUser, 'operator');
         [$rating, $proof, $absolute] = $this->makeRatingWithProof(['operator' => $operator]);
-        $this->actingAs($operatorUser)->get($this->signedPath('storage.serve', $proof->file_path))->assertOk();
+        $this->actingAs($operatorUser)->get($this->signedPath('proof.serve', $proof->file_path))->assertOk();
         @unlink($absolute);
     }
 
@@ -158,10 +158,10 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         $owner = $this->makeUser('passenger');
         [$rating, $proof, $absolute] = $this->makeRatingWithProof(['passenger_user_id' => $owner->id]);
-        $this->actingAs($owner)->get($this->signedPath('storage.serve', $proof->file_path))->assertOk();
+        $this->actingAs($owner)->get($this->signedPath('proof.serve', $proof->file_path))->assertOk();
 
         $otherPassenger = $this->makeUser('passenger');
-        $this->actingAs($otherPassenger)->get($this->signedPath('storage.serve', $proof->file_path))->assertForbidden();
+        $this->actingAs($otherPassenger)->get($this->signedPath('proof.serve', $proof->file_path))->assertForbidden();
         @unlink($absolute);
     }
 
@@ -170,7 +170,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
         $owner = $this->makeUser('passenger');
         [$rating, $proof, $absolute] = $this->makeRatingWithProof(['passenger_user_id' => $owner->id]);
         $otherPassenger = $this->makeUser('passenger');
-        $this->actingAs($otherPassenger)->get($this->signedPath('storage.serve', $proof->file_path))->assertForbidden();
+        $this->actingAs($otherPassenger)->get($this->signedPath('proof.serve', $proof->file_path))->assertForbidden();
         @unlink($absolute);
     }
 
@@ -178,7 +178,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $admin = $this->makeUser('superadmin');
-        $url = URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false);
+        $url = URL::signedRoute('proof.serve', ['path' => $proof->file_path], null, false);
         $this->actingAs($admin)->get($url . 'tampered')->assertForbidden();
         @unlink($absolute);
     }
@@ -187,7 +187,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $admin = $this->makeUser('superadmin');
-        $url = URL::temporarySignedRoute('storage.serve', now()->subMinute(), ['path' => $proof->file_path], false);
+        $url = URL::temporarySignedRoute('proof.serve', now()->subMinute(), ['path' => $proof->file_path], false);
         $path = parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
         $this->actingAs($admin)->get($path)->assertForbidden();
         @unlink($absolute);
@@ -197,7 +197,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         [$rating, $proof, $absolute] = $this->makeRatingWithProof([], "driver photo (front) + proof'1.jpg");
         $admin = $this->makeUser('superadmin');
-        $response = $this->actingAs($admin)->get($this->signedPath('storage.serve', $proof->file_path));
+        $response = $this->actingAs($admin)->get($this->signedPath('proof.serve', $proof->file_path));
         $response->assertOk();
         @unlink($absolute);
     }
@@ -211,8 +211,8 @@ class EvidenceSignedUrlAccessTest extends TestCase
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $admin = $this->makeUser('superadmin');
 
-        $url = URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false);
-        $this->assertStringStartsWith('/file-storage/', $url);
+        $url = URL::signedRoute('proof.serve', ['path' => $proof->file_path], null, false);
+        $this->assertStringStartsWith('/proof/', $url);
         $this->assertStringNotContainsString('http://', $url);
         $this->assertStringNotContainsString('https://', $url);
 
@@ -260,7 +260,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
     {
         [$rating, $proof, $absolute] = $this->makeRatingWithProof();
         $admin = $this->makeUser('superadmin');
-        $response = $this->actingAs($admin)->get($this->signedPath('storage.serve', $proof->file_path));
+        $response = $this->actingAs($admin)->get($this->signedPath('proof.serve', $proof->file_path));
         $response->assertOk();
         $this->assertStringNotContainsString('storage/app', $response->getContent());
         $this->assertStringNotContainsString('C:\\', $response->getContent());
@@ -271,7 +271,7 @@ class EvidenceSignedUrlAccessTest extends TestCase
         $operatorUser = $this->makeUser('operator');
         $operator = $this->makeOperator(null, $operatorUser, 'operator');
         [$rating, $proof, $absolute] = $this->makeRatingWithProof(); // different operator
-        $this->actingAs($operatorUser)->get($this->signedPath('storage.serve', $proof->file_path))->assertForbidden();
+        $this->actingAs($operatorUser)->get($this->signedPath('proof.serve', $proof->file_path))->assertForbidden();
         @unlink($absolute);
     }
 
@@ -303,15 +303,16 @@ class EvidenceSignedUrlAccessTest extends TestCase
         \Illuminate\Support\Facades\View::share('errors', new \Illuminate\Support\ViewErrorBag());
         $rendered = view('passenger.partials.complaint-card', ['rating' => $rating])->render();
 
-        $expectedPath = URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false);
+        $expectedPath = \App\Http\Helpers\ProofAuthorization::signedUrl($proof->file_path);
         $this->assertStringContainsString($expectedPath, $rendered);
 
-        preg_match('#(/file-storage/[^"\'\s]+signature=[^"\'\s]+)#', $rendered, $matches);
+        preg_match('#(/proof/[^"\'\s]+signature=[^"\'\s]+)#', $rendered, $matches);
         $this->assertNotEmpty($matches[1] ?? null, 'Signed evidence URL was not found in rendered view.');
         $url = html_entity_decode($matches[1]);
 
-        $this->assertStringStartsWith('/file-storage/', $url);
-        $this->assertStringNotContainsString('/public/file-storage/', $url);
+        $this->assertStringStartsWith('/proof/', $url);
+        $this->assertStringNotContainsString('/proof/proofs/', $url);
+        $this->assertStringNotContainsString('/public/proof/', $url);
 
         $authorized = $this->makeUser('superadmin');
         $this->actingAs($authorized)
@@ -350,5 +351,74 @@ class EvidenceSignedUrlAccessTest extends TestCase
             ->assertForbidden();
 
         @unlink($absolute);
+    }
+
+    public function test_proof_url_normalizes_stored_path_once_and_serves_authorized_evidence(): void
+    {
+        config(['app.url' => 'https://trifair-lgu-solano.com']);
+        \Illuminate\Support\Facades\URL::forceRootUrl('https://trifair-lgu-solano.com');
+        \Illuminate\Support\Facades\URL::forceScheme('https');
+
+        $admin = $this->makeUser('superadmin');
+
+        // Stored path already includes proofs/ prefix (real DB shape).
+        [$ratingA, $proofA, $absoluteA] = $this->makeRatingWithProof([], 'evidence photo (1).JPG');
+        $this->assertSame('proofs/', substr($proofA->file_path, 0, 7));
+
+        $urlA = \App\Http\Helpers\ProofAuthorization::signedUrl($proofA->file_path);
+        $pathA = rawurldecode((string) parse_url($urlA, PHP_URL_PATH));
+        $expected = '/proof/' . ltrim(substr($proofA->file_path, strlen('proofs/')), '/');
+        $this->assertSame($expected, $pathA);
+        $this->assertStringNotContainsString('/proof/proofs/', $urlA);
+        $this->assertSame(1, substr_count($pathA, '/proof/'));
+
+        // Stored path without proofs/ prefix should also normalize to one proof segment.
+        $proofA->forceFill(['file_path' => ltrim(substr($proofA->file_path, strlen('proofs/')), '/')])->save();
+        $proofA->refresh();
+        $urlB = \App\Http\Helpers\ProofAuthorization::signedUrl($proofA->file_path);
+        $pathB = rawurldecode((string) parse_url($urlB, PHP_URL_PATH));
+        $this->assertSame($pathA, $pathB);
+        $this->assertStringNotContainsString('/proof/proofs/', $urlB);
+        $this->assertSame(1, substr_count($pathB, '/proof/'));
+
+        // Authorized request returns 200 for the normalized URL.
+        $this->actingAs($admin)
+            ->withServerVariables([
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+                'HTTP_X_FORWARDED_HOST' => 'trifair-lgu-solano.com',
+                'HTTPS' => 'on',
+                'SERVER_PORT' => 443,
+            ])
+            ->get($urlA, ['Host' => 'trifair-lgu-solano.com'])
+            ->assertOk();
+
+        // Tampered signature returns 403.
+        $tampered = preg_replace('/signature=[^&]+/', 'signature=tampered', $urlA);
+        $this->actingAs($admin)
+            ->withServerVariables([
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+                'HTTP_X_FORWARDED_HOST' => 'trifair-lgu-solano.com',
+                'HTTPS' => 'on',
+                'SERVER_PORT' => 443,
+            ])
+            ->get($tampered, ['Host' => 'trifair-lgu-solano.com'])
+            ->assertForbidden();
+
+        // Unauthorized user returns 403.
+        $outsider = $this->makeUser('passenger');
+        $this->actingAs($outsider)
+            ->withServerVariables([
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+                'HTTP_X_FORWARDED_HOST' => 'trifair-lgu-solano.com',
+                'HTTPS' => 'on',
+                'SERVER_PORT' => 443,
+            ])
+            ->get($urlA, ['Host' => 'trifair-lgu-solano.com'])
+            ->assertForbidden();
+
+        @unlink($absoluteA);
     }
 }

@@ -6,9 +6,48 @@ use App\Models\RatingProof;
 use App\Models\OperatorProof;
 use App\Models\ResolutionProof;
 use App\Models\SuspensionViolationProof;
+use Illuminate\Support\Facades\URL;
 
 class ProofAuthorization
 {
+    /**
+     * Normalize a stored/URL proof path to a single canonical relative path.
+     * Strips duplicated leading proof/proofs segments so URL generation produces
+     * /proof/{normalized-path} without /proof/proofs/... duplication.
+     */
+    public static function normalizePath(string $path): string
+    {
+        $path = ltrim(str_replace('\\', '/', $path), '/');
+        while (preg_match('#^(?:proofs?)/+#i', $path)) {
+            $path = preg_replace('#^(?:proofs?)/+#i', '', $path, 1);
+        }
+        return $path;
+    }
+
+    /**
+     * Candidate stored paths for DB lookup (supports legacy stored values).
+     */
+    public static function lookupPaths(string $path): array
+    {
+        $normalized = self::normalizePath($path);
+        $candidates = [];
+        foreach ([$path, $normalized, 'proofs/' . $normalized] as $candidate) {
+            $candidate = ltrim(str_replace('\\', '/', (string) $candidate), '/');
+            if ($candidate !== '' && !in_array($candidate, $candidates, true)) {
+                $candidates[] = $candidate;
+            }
+        }
+        return $candidates;
+    }
+
+    /**
+     * Generate a signed relative evidence URL with a normalized path.
+     */
+    public static function signedUrl(string $path): string
+    {
+        return URL::signedRoute('proof.serve', ['path' => self::normalizePath($path)], null, false);
+    }
+
     /**
      * Authorize access to a proof path.
      * Mirrors the original $authorizeProofPath closure in routes/web.php.
@@ -24,13 +63,14 @@ class ProofAuthorization
             return;
         }
 
+        $paths = self::lookupPaths($path);
         $rating = null;
         foreach ([
             RatingProof::class,
             OperatorProof::class,
             ResolutionProof::class,
         ] as $proofModel) {
-            $proof = $proofModel::where('file_path', $path)->with('rating.operator')->first();
+            $proof = $proofModel::whereIn('file_path', $paths)->with('rating.operator')->first();
             if ($proof) {
                 $rating = $proof->rating;
                 break;
@@ -49,7 +89,7 @@ class ProofAuthorization
             return;
         }
 
-        $violationProof = SuspensionViolationProof::where('file_path', $path)
+        $violationProof = SuspensionViolationProof::whereIn('file_path', $paths)
             ->with('violation.operator')
             ->first();
         if ($violationProof) {
@@ -73,25 +113,37 @@ class ProofAuthorization
     public static function serve(string $path, bool $cache = false)
     {
         $baseDir = realpath(storage_path('app/public'));
-        $candidates = [
-            $baseDir !== false ? $baseDir . '/' . $path : null,
-            $baseDir !== false ? storage_path('app/public/proofs/' . $path) : null,
-        ];
-        foreach ($candidates as $localPath) {
-            if ($localPath === null) continue;
-            $resolved = realpath($localPath);
-            if ($resolved !== false && str_starts_with($resolved, $baseDir . DIRECTORY_SEPARATOR)) {
-                $mime = mime_content_type($resolved) ?: 'application/octet-stream';
-                $headers = ['Content-Type' => $mime];
-                if ($cache) {
-                    $headers['Cache-Control'] = 'public, max-age=86400';
-                }
-                return response()->file($resolved, $headers);
+        $normalized = self::normalizePath($path);
+        $relativeCandidates = [];
+        foreach ([$path, $normalized, 'proofs/' . $normalized] as $relative) {
+            $relative = ltrim(str_replace('\\', '/', (string) $relative), '/');
+            if ($relative !== '' && !in_array($relative, $relativeCandidates, true)) {
+                $relativeCandidates[] = $relative;
             }
         }
+
+        if ($baseDir !== false) {
+            foreach ($relativeCandidates as $relative) {
+                $localPath = $baseDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+                $resolved = realpath($localPath);
+                if ($resolved !== false && str_starts_with($resolved, $baseDir . DIRECTORY_SEPARATOR)) {
+                    $mime = mime_content_type($resolved) ?: 'application/octet-stream';
+                    $headers = ['Content-Type' => $mime];
+                    if ($cache) {
+                        $headers['Cache-Control'] = 'public, max-age=86400';
+                    }
+                    return response()->file($resolved, $headers);
+                }
+            }
+        }
+
         if (class_exists(\App\Helpers\SupabaseStorage::class)) {
-            $url = \App\Helpers\SupabaseStorage::getAccessUrl($path);
-            if ($url) return redirect()->away($url);
+            foreach ($relativeCandidates as $relative) {
+                $url = \App\Helpers\SupabaseStorage::getAccessUrl($relative);
+                if ($url) {
+                    return redirect()->away($url);
+                }
+            }
         }
         abort(404);
     }

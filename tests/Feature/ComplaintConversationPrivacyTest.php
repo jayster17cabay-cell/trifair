@@ -258,6 +258,6 @@ class ComplaintConversationPrivacyTest extends TestCase
         $response->assertOk();
         $response->assertSee('Driver was speeding.');
         $response->assertSee('test-evidence.jpg');
-        $response->assertSee($proof->file_path);
+        $response->assertSee(\App\Http\Helpers\ProofAuthorization::signedUrl($proof->file_path));
     }
 }

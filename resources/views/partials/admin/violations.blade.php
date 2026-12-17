@@ -114,7 +114,7 @@
                 <small class="text-[0.65rem] font-bold uppercase tracking-widest text-navy-600"><i class="bi bi-paperclip mr-1"></i>Proofs</small>
                 <div class="mt-1 flex flex-wrap gap-2">
                     @foreach ($violation->proofs as $proof)
-                        <a href="{{ URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false) }}" target="_blank" rel="noopener noreferrer"
+                        <a href="{{ \App\Http\Helpers\ProofAuthorization::signedUrl($proof->file_path) }}" target="_blank" rel="noopener noreferrer"
                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-xs text-slate-600 hover:bg-slate-50">
                             <i class="bi bi-{{ str_contains($proof->file_type ?? '', 'image') ? 'image' : (str_contains($proof->file_type ?? '', 'video') ? 'play-circle' : 'file-earmark') }}"></i>
                             {{ $proof->original_name }}
