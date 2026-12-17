@@ -282,4 +282,73 @@ class EvidenceSignedUrlAccessTest extends TestCase
         $this->actingAs($admin)->get($this->signedPath('proof.serve', $proof->file_path))->assertOk();
         @unlink($absolute);
     }
+
+    public function test_production_style_evidence_url_from_view_is_valid_over_https_and_rejects_tampering(): void
+    {
+        // Simulate the production misconfiguration that caused 403 Invalid Signature:
+        // APP_URL included /public while the app was served through public/index.php,
+        // so relative signed generation used /public/... but request-path validation
+        // used /file-storage/... (base URL stripped). The provider normalizes this.
+        config(['app.url' => 'https://trifair-lgu-solano.com/public']);
+        $root = rtrim((string) config('app.url'), '/');
+        $normalized = preg_replace('#/public(?:/index\.php)?$#i', '', $root);
+        \Illuminate\Support\Facades\URL::forceRootUrl(($normalized !== null && $normalized !== '') ? $normalized : $root);
+        \Illuminate\Support\Facades\URL::forceScheme('https');
+        $this->assertSame('https://trifair-lgu-solano.com', \Illuminate\Support\Facades\URL::to('/'));
+
+        $fileName = 'nested/path/photo (1).JPG';
+        [$rating, $proof, $absolute] = $this->makeRatingWithProof([], $fileName);
+
+        $rating->loadMissing(['proofs', 'operator.user', 'resolutionProofs']);
+        \Illuminate\Support\Facades\View::share('errors', new \Illuminate\Support\ViewErrorBag());
+        $rendered = view('passenger.partials.complaint-card', ['rating' => $rating])->render();
+
+        $expectedPath = URL::signedRoute('storage.serve', ['path' => $proof->file_path], null, false);
+        $this->assertStringContainsString($expectedPath, $rendered);
+
+        preg_match('#(/file-storage/[^"\'\s]+signature=[^"\'\s]+)#', $rendered, $matches);
+        $this->assertNotEmpty($matches[1] ?? null, 'Signed evidence URL was not found in rendered view.');
+        $url = html_entity_decode($matches[1]);
+
+        $this->assertStringStartsWith('/file-storage/', $url);
+        $this->assertStringNotContainsString('/public/file-storage/', $url);
+
+        $authorized = $this->makeUser('superadmin');
+        $this->actingAs($authorized)
+            ->withServerVariables([
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+                'HTTP_X_FORWARDED_HOST' => 'trifair-lgu-solano.com',
+                'HTTPS' => 'on',
+                'SERVER_PORT' => 443,
+            ])
+            ->get($url, ['Host' => 'trifair-lgu-solano.com'])
+            ->assertOk();
+
+        $tampered = preg_replace('/signature=[^&]+/', 'signature=tampered', $url);
+        $this->actingAs($authorized)
+            ->withServerVariables([
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+                'HTTP_X_FORWARDED_HOST' => 'trifair-lgu-solano.com',
+                'HTTPS' => 'on',
+                'SERVER_PORT' => 443,
+            ])
+            ->get($tampered, ['Host' => 'trifair-lgu-solano.com'])
+            ->assertForbidden();
+
+        $unauthorized = $this->makeUser('passenger');
+        $this->actingAs($unauthorized)
+            ->withServerVariables([
+                'REMOTE_ADDR' => '127.0.0.1',
+                'HTTP_X_FORWARDED_PROTO' => 'https',
+                'HTTP_X_FORWARDED_HOST' => 'trifair-lgu-solano.com',
+                'HTTPS' => 'on',
+                'SERVER_PORT' => 443,
+            ])
+            ->get($url, ['Host' => 'trifair-lgu-solano.com'])
+            ->assertForbidden();
+
+        @unlink($absolute);
+    }
 }

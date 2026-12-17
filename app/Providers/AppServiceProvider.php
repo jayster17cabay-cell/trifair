@@ -35,11 +35,16 @@ class AppServiceProvider extends ServiceProvider
         // Production traffic is served over HTTPS (Render edge TLS or cPanel/nginx).
         // Force https URL generation so signed URLs and asset links match the real
         // request scheme. Also honor an https APP_URL outside the production env.
+        // Normalize a mistaken APP_URL ending in /public (common when the domain
+        // document root was left at the project root). Canonical URLs must not
+        // include /public; the document root should be public_html/public.
         $appUrl = (string) config('app.url', '');
         if (app()->environment('production') || str_starts_with($appUrl, 'https://')) {
             URL::forceScheme('https');
             if (str_starts_with($appUrl, 'https://')) {
-                URL::forceRootUrl(rtrim($appUrl, '/'));
+                $root = rtrim($appUrl, '/');
+                $normalized = preg_replace('#/public(?:/index\.php)?$#i', '', $root);
+                URL::forceRootUrl(($normalized !== null && $normalized !== '') ? $normalized : $root);
             }
         }
 
